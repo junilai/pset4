@@ -63,9 +63,13 @@ class RegistroSnowflake:
             con = self._conexion()
             try:
                 cols = ", ".join(c.upper() for c in COLUMNAS)
-                valores = ", ".join("PARSE_JSON(%s)" if c == "entradas" else "%s" for c in COLUMNAS)
+                # executemany reescribe a multi-fila solo si hay una cláusula VALUES (...);
+                # VALUES no admite PARSE_JSON, por eso se aplica en el SELECT.
+                sel = ", ".join(f"PARSE_JSON(column{i})" if c == "entradas" else f"column{i}"
+                                for i, c in enumerate(COLUMNAS, 1))
+                marcas = ", ".join(["%s"] * len(COLUMNAS))
                 con.cursor().executemany(
-                    f"INSERT INTO {TABLA} ({cols}) SELECT {valores}",
+                    f"INSERT INTO {TABLA} ({cols}) SELECT {sel} FROM VALUES ({marcas})",
                     [tuple(f[c] for c in COLUMNAS) for f in filas])
             finally:
                 con.close()

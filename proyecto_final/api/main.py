@@ -67,7 +67,7 @@ def crear_app(gestor: GestorModelos, registro: Registro, p90: pd.DataFrame, modo
     @app.get("/salud")
     def salud():
         return {"estado": "ok",
-                "modelos": {str(h): gestor.obtener(h)[0] is not None for h in HORIZONTES},
+                "modelos": {str(h): gestor.obtener(h, refrescar=False)[0] is not None for h in HORIZONTES},
                 "modo_respaldo": app.state.modo_respaldo}
 
     @app.get("/modelo")

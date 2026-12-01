@@ -239,3 +239,71 @@ def test_app_de_modulo_no_revienta_sin_mlflow(tmp_path, monkeypatch):
     from api.main import app
     c = TestClient(app)
     assert c.get("/salud").status_code == 200
+
+
+def test_acepta_una_sola_observacion(p90):
+    c, reg, _ = cliente(p90)
+    r = c.post("/predecir", json={"horizonte": 3, "observaciones": obs_valida()})
+    assert r.status_code == 200 and len(r.json()["predicciones"]) == 1 and len(reg.filas) == 1
+    r = c.post("/predecir", json={"horizonte": 3, "observaciones": obs_valida(mes_obj=13)})
+    assert r.status_code == 422 and "mes_obj" in r.json()["detail"][0]["loc"]
+
+
+def test_snowflake_usa_sql_multifila_reescribible():
+    from snowflake.connector._internal.text_utils import extract_values_clause
+
+    from api.registro import COLUMNAS
+
+    capturado = {}
+
+    class Cursor:
+        def executemany(self, sql, filas):
+            capturado["sql"], capturado["filas"] = sql, filas
+
+    class Conexion:
+        def cursor(self):
+            return Cursor()
+
+        def close(self):
+            capturado["cerrada"] = True
+
+    fila = {c: None for c in COLUMNAS}
+    RegistroSnowflake(lambda: Conexion(), RegistroMemoria()).guardar([fila])
+    sql = capturado["sql"]
+    assert extract_values_clause(sql) is not None
+    assert sql.count("%s") == len(COLUMNAS) and "PARSE_JSON(column5)" in sql
+    assert len(capturado["filas"][0]) == len(COLUMNAS) and capturado["cerrada"]
+
+
+def test_salud_no_consulta_la_fuente_tras_cargar(p90):
+    llamadas = []
+    def fuente(h):
+        llamadas.append(h)
+        return ModeloFalso(0.5), {"version": "1"}
+    c, _, _ = cliente(p90, fuente=fuente, ttl=0)
+    c.get("/modelo")
+    n = len(llamadas)
+    for _ in range(3):
+        assert c.get("/salud").status_code == 200
+    assert len(llamadas) == n
+
+
+def test_se_sirve_cache_mientras_otro_hilo_refresca():
+    import threading
+    liberar, dentro = threading.Event(), threading.Event()
+    estado = {"lento": False}
+    def fuente(h):
+        if estado["lento"]:
+            dentro.set()
+            liberar.wait(5)
+        return ModeloFalso(0.5), {"version": "2" if estado["lento"] else "1"}
+    g = GestorModelos(fuente, ttl_s=0)
+    g.obtener(3)
+    estado["lento"] = True
+    hilo = threading.Thread(target=g.obtener, args=(3,))
+    hilo.start()
+    assert dentro.wait(5)
+    m, meta = g.obtener(3)  # no debe bloquear ni llamar a la fuente
+    assert meta["version"] == "1"
+    liberar.set(); hilo.join()
+    assert g.obtener(3)[1]["version"] == "2"

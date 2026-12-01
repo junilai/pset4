@@ -23,21 +23,34 @@ class GestorModelos:
         self._ttl = ttl_s
         self._reloj = reloj
         self._cache: dict[int, tuple[Any, dict, float]] = {}
-        self._lock = threading.Lock()
+        self._cache: dict[int, tuple[Any, dict, float]] = {}
+        self._locks = {h: threading.Lock() for h in (3, 7)}
 
-    def obtener(self, h: int) -> tuple[Any | None, dict]:
-        with self._lock:
+    def obtener(self, h: int, refrescar: bool = True) -> tuple[Any | None, dict]:
+        """Modelo y meta del horizonte. Con `refrescar=False` nunca toca la fuente si ya hay caché.
+
+        La fuente (red) se consulta sin bloquear a otros horizontes; si otro hilo ya está
+        refrescando este horizonte, se sirve el valor anterior en vez de esperar.
+        """
+        previo = self._cache.get(h)
+        if previo is not None and (not refrescar or self._reloj() - previo[2] < self._ttl):
+            return previo[0], previo[1]
+        lock = self._locks.setdefault(h, threading.Lock())
+        if not lock.acquire(blocking=previo is None):
+            return previo[0], previo[1]  # otro hilo refresca: servir lo último
+        try:
             previo = self._cache.get(h)
-            ahora = self._reloj()
-            if previo is not None and ahora - previo[2] < self._ttl:
+            if previo is not None and self._reloj() - previo[2] < self._ttl:
                 return previo[0], previo[1]
             try:
                 modelo, meta = self._fuente(h)
             except Exception as exc:  # MLflow caído: conservar lo último que cargó
                 log.warning("no se pudo resolver el modelo t+%s: %s", h, exc)
                 modelo, meta = (previo[0], previo[1]) if previo else (None, dict(META_VACIA))
-            self._cache[h] = (modelo, meta, ahora)
+            self._cache[h] = (modelo, meta, self._reloj())
             return modelo, meta
+        finally:
+            lock.release()
 
 
 class FuenteMlflow:

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _CATEGORIAS = json.loads((Path(__file__).with_name("categorias.json")).read_text(encoding="utf-8"))
 CANTONES: frozenset[str] = frozenset(_CATEGORIAS["cod_canton"])
@@ -66,6 +66,14 @@ class SolicitudPrediccion(BaseModel):
     horizonte: Literal[3, 7]
     observaciones: Annotated[list[Observacion], Field(min_length=1, max_length=5000)]
     lote_id: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _una_observacion_o_lista(cls, datos):
+        """Acepta una sola observación (objeto) o una lista; se normaliza a lista."""
+        if isinstance(datos, dict) and isinstance(datos.get("observaciones"), dict):
+            datos = {**datos, "observaciones": [datos["observaciones"]]}
+        return datos
 
 
 class RespuestaPrediccion(BaseModel):

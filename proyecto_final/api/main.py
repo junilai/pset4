@@ -12,11 +12,13 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import Body, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from pydantic import BaseModel
 
 from api.esquemas import RespuestaPrediccion, SolicitudPrediccion
 from api.modelos import META_VACIA, FuenteMlflow, GestorModelos
-from api.registro import Registro, registrar_solicitud, registro_desde_env
+from api.registro import Registro, leer_solicitudes, registrar_solicitud, registro_desde_env
 from src.datos import COLUMNAS_X
 from src.produccion import ACCIONES, UMBRALES, cargar_p90, decidir, regla_respaldo
 
@@ -52,17 +54,33 @@ def crear_app(gestor: GestorModelos, registro: Registro, p90: pd.DataFrame, modo
     async def medir(request: Request, call_next):
         t0 = time.perf_counter()
         request.state.n = 0
+        request.state.lote_id = None
+        request.state.horizonte = None
         try:
             resp = await call_next(request)
             status = resp.status_code
         except Exception:
-            registrar_solicitud(500, (time.perf_counter() - t0) * 1000, request.state.n, ruta_log_sistema)
+            registrar_solicitud(500, (time.perf_counter() - t0) * 1000, request.state.n, ruta_log_sistema,
+                                request.state.lote_id, request.state.horizonte)
             raise
         try:
-            registrar_solicitud(status, (time.perf_counter() - t0) * 1000, request.state.n, ruta_log_sistema)
+            registrar_solicitud(status, (time.perf_counter() - t0) * 1000, request.state.n, ruta_log_sistema,
+                                request.state.lote_id, request.state.horizonte)
         except Exception as exc:
             log.warning("no se pudo escribir el log de sistema: %s", exc)
         return resp
+
+    @app.exception_handler(RequestValidationError)
+    async def validacion(request: Request, exc: RequestValidationError):
+        # El 422 también debe quedar asociado a su lote en el log de sistema.
+        if isinstance(exc.body, dict):
+            request.state.lote_id = exc.body.get("lote_id")
+            request.state.horizonte = exc.body.get("horizonte")
+        return await request_validation_exception_handler(request, exc)
+
+    @app.get("/sistema/{lote_id}")
+    def sistema(lote_id: str):
+        return leer_solicitudes(lote_id, ruta_log_sistema)
 
     @app.get("/salud")
     def salud():
@@ -86,6 +104,7 @@ def crear_app(gestor: GestorModelos, registro: Registro, p90: pd.DataFrame, modo
         t0 = time.perf_counter()
         h = solicitud.horizonte
         request.state.n = len(solicitud.observaciones)
+        request.state.lote_id, request.state.horizonte = solicitud.lote_id, h
         X = _a_dataframe(solicitud)
         modelo, meta = gestor.obtener(h)
         resultado = None

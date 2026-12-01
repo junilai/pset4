@@ -307,3 +307,22 @@ def test_se_sirve_cache_mientras_otro_hilo_refresca():
     assert meta["version"] == "1"
     liberar.set(); hilo.join()
     assert g.obtener(3)[1]["version"] == "2"
+
+
+def test_log_de_sistema_lleva_lote_y_horizonte_tambien_en_422(p90, tmp_path):
+    c, _, _ = cliente(p90, tmp=tmp_path)
+    c.post("/predecir", json=cuerpo(h=7))
+    c.post("/predecir", json=cuerpo(cod_canton="9999"))  # 422: el lote debe quedar registrado
+    filas = [json.loads(x) for x in (tmp_path / "sistema.jsonl").read_text().splitlines()]
+    assert [(f["status"], f["lote_id"], f["horizonte"]) for f in filas] == [(200, "L1", 7), (422, "L1", 3)]
+
+
+def test_endpoint_sistema_devuelve_solicitudes_del_lote(p90, tmp_path):
+    c, _, _ = cliente(p90, tmp=tmp_path)
+    c.post("/predecir", json=cuerpo())
+    c.post("/predecir", json={**cuerpo(), "lote_id": "L2"})
+    r = c.get("/sistema/L2")
+    assert r.status_code == 200
+    filas = r.json()
+    assert len(filas) == 1 and filas[0]["lote_id"] == "L2" and filas[0]["status"] == 200
+    assert c.get("/sistema/L9").json() == []

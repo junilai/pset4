@@ -78,11 +78,30 @@ class RegistroSnowflake:
             self._respaldo.guardar(filas)
 
 
-def registrar_solicitud(status: int, latencia_ms: float, n: int, ruta: Path | str | None = None) -> None:
-    """Una línea por solicitud (incluye 4xx/5xx) para las métricas de sistema."""
+def registrar_solicitud(status: int, latencia_ms: float, n: int, ruta: Path | str | None = None,
+                        lote_id: str | None = None, horizonte: int | None = None) -> None:
+    """Una línea por solicitud (incluye 4xx/5xx) para las métricas de sistema.
+    `lote_id`/`horizonte` permiten agrupar por lote (None si la solicitud no los trae)."""
     _anexar(Path(ruta or RUTA_SISTEMA), [{
         "ts": datetime.now(timezone.utc).isoformat(), "status": status,
-        "latencia_ms": round(latencia_ms, 3), "n": n}])
+        "latencia_ms": round(latencia_ms, 3), "n": n, "lote_id": lote_id, "horizonte": horizonte}])
+
+
+def leer_solicitudes(lote_id: str, ruta: Path | str | None = None) -> list[dict]:
+    """Líneas del log de sistema de un lote (lo consume el flow `monitoreo` vía GET /sistema/{lote})."""
+    ruta = Path(ruta or RUTA_SISTEMA)
+    if not ruta.exists():
+        return []
+    salida = []
+    with open(ruta, encoding="utf-8") as f:
+        for linea in f:
+            try:
+                fila = json.loads(linea)
+            except ValueError:
+                continue
+            if fila.get("lote_id") == lote_id:
+                salida.append(fila)
+    return salida
 
 
 def registro_desde_env() -> Registro:

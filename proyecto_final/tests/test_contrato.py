@@ -1,4 +1,6 @@
 """Contrato de entrada de la API: esquema Pydantic alineado con la firma del modelo."""
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -22,8 +24,16 @@ def obs_valida(**cambios) -> dict:
 
 
 def test_esquema_coincide_con_firma():
-    # La comparación con la firma del modelo registrado se agrega en la Task 5.
     assert list(Observacion.model_fields) == list(COLUMNAS_X)
+
+
+@pytest.mark.parametrize("h", [3, 7])
+def test_firma_del_fixture_coincide_con_esquema(h):
+    """El esquema de la API sigue el mismo orden y nombres que la firma MLflow del champion."""
+    import mlflow.models
+
+    info = mlflow.models.Model.load(str(Path(__file__).parent / "fixtures" / f"modelo_t{h}"))
+    assert [c.name for c in info.signature.inputs.inputs] == list(Observacion.model_fields)
 
 
 def test_observacion_valida_se_acepta():

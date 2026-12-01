@@ -39,6 +39,8 @@ def _fila(m, umbral, ventana, severidad, quien, accion, disparada):
 
 def _regla_psi(m, cfg):
     p = cfg["psi"]
+    if m["feature"] in p.get("excluir_alerta", []):  # calendario: solo informativa
+        return _fila(m, p["alta"], "lote", "informativa", cfg["destinatarios"]["datos"], ACCION_DATOS, False)
     alta, media = m["valor"] > p["alta"], m["valor"] > p["media"]
     sev = "alta" if alta else "media" if media else "ninguna"
     accion = ACCION_MODELO_DATOS if m["tipo"] == "modelo" else ACCION_DATOS

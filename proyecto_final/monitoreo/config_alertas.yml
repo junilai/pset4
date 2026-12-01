@@ -9,6 +9,16 @@
 psi:
   media: 0.1
   alta: 0.25
+  # Variables de calendario/estacionalidad: se calculan y guardan en MONITOREO (PSI, KS, chi²) pero NO
+  # disparan alerta. Por construcción un lote semanal no puede igualar la distribución anual del
+  # entrenamiento (cubre 1-2 meses, 7 días de la semana en bloque y casi ningún feriado), así que su
+  # PSI es alto en todo lote normal y taparía la deriva real. La deriva se vigila en las variables de volumen.
+  excluir_alerta:
+    - mes_obj
+    - dia_semana
+    - dow_obj
+    - es_feriado
+    - es_feriado_obj
 
 # --- Deriva conceptual: PR-AUC de un lote ya madurado vs la CV del PSet 3 ---------------------------
 # Alerta si PR-AUC del lote < media_CV - k * desv_CV (k = 2). La media y la desviación son las del

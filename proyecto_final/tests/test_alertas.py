@@ -1,6 +1,7 @@
 """Evaluación de alertas con métricas sintéticas."""
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -21,7 +22,8 @@ def _eval(filas, historial=None):
 
 
 def test_config_trae_umbrales_y_cv_del_pset3():
-    assert CONFIG["psi"] == {"media": 0.1, "alta": 0.25}
+    assert (CONFIG["psi"]["media"], CONFIG["psi"]["alta"]) == (0.1, 0.25)
+    assert {"mes_obj", "dia_semana", "dow_obj", "es_feriado", "es_feriado_obj"} == set(CONFIG["psi"]["excluir_alerta"])
     cv = pd.read_csv(RAIZ / "docs" / "resultados" / "tuning_resumen.csv")
     for h in (3, 7):
         f = cv[(cv["h"] == h) & (cv["modelo"] == "HistGradientBoosting")].iloc[0]
@@ -84,3 +86,35 @@ def test_alertas_de_sistema_y_calidad():
 
 def test_metricas_sin_regla_no_generan_filas():
     assert _eval([_m("prob_media", 0.1, tipo="modelo"), _m("filas", 10)]).empty
+
+
+def test_psi_de_calendario_es_informativo_no_dispara():
+    a = _eval([_m("psi", 8.9, feature="mes_obj"), _m("psi", 0.24, feature="es_feriado"),
+               _m("psi", 0.9, feature="n_emergencias")]).set_index("feature")
+    assert not a.loc["mes_obj", "disparada"] and not a.loc["es_feriado", "disparada"]
+    assert a.loc["n_emergencias", "disparada"]
+
+
+def test_lote_semanal_realista_no_dispara_alertas_de_datos():
+    from monitoreo.deriva import metricas_lote
+    from src.datos import COLUMNAS_X
+    rng = np.random.default_rng(0)
+    n = 6000
+    ref = pd.DataFrame({c: rng.gamma(2.0, 10.0, n) for c in COLUMNAS_X})
+    ref["cod_canton"] = rng.choice([f"{i:04d}" for i in range(200)], n)
+    ref["region"] = rng.choice(["Sierra", "Costa"], n)
+    ref["dia_semana"] = rng.integers(1, 8, n); ref["dow_obj"] = rng.integers(1, 8, n)
+    ref["mes_obj"] = rng.integers(1, 13, n)
+    ref["es_feriado"] = (rng.random(n) < 0.03).astype(float); ref["es_feriado_obj"] = (rng.random(n) < 0.03).astype(float)
+    # una semana ISO: 200 cantones x 7 días, un solo mes, dow 1..7 parejos, sin feriados
+    lote = ref.sample(1400, random_state=2).reset_index(drop=True)
+    lote["cod_canton"] = np.repeat([f"{i:04d}" for i in range(200)], 7)
+    lote["dia_semana"] = lote["dow_obj"] = np.tile(np.arange(1, 8), 200).astype(float)
+    lote["mes_obj"] = 6.0
+    lote["es_feriado"] = lote["es_feriado_obj"] = 0.0
+    lote["lote_id"], lote["h"] = "L05", 3
+    m = metricas_lote(lote, ref)
+    assert m[(m["metrica"] == "psi") & (m["feature"] == "mes_obj")]["valor"].iloc[0] > 0.25  # se guarda
+    a = evaluar_alertas(m, pd.DataFrame(columns=m.columns), CONFIG)
+    datos = a[a["metrica"].isin(["psi", "psi_probabilidad"]) & a["disparada"]]
+    assert datos.empty, datos[["feature", "valor"]]

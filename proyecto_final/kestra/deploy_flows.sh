@@ -93,3 +93,14 @@ for f in /src/*.py /api/p90_entrenamiento.csv; do
   fi
 done
 echo "Código de src/ subido a namespace files."
+
+# Monitoreo -> namespace files (lo usa el flow monitoreo): código, umbrales y referencias de deriva
+for f in /monitoreo/*.py /monitoreo/config_alertas.yml /monitoreo/referencia_t*.parquet; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -u "$AUTH" -X POST \
+    -F "fileContent=@$f" "$URL/api/v1/main/namespaces/ecu911/files?path=$f")
+  if [ "$code" != "200" ]; then
+    echo "ERROR subiendo $f (HTTP $code)" >&2
+    exit 1
+  fi
+done
+echo "Código y referencias de monitoreo/ subidos a namespace files."

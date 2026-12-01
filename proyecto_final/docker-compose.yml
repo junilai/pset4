@@ -120,6 +120,7 @@ services:
       - ./dbt:/dbt:ro
       - ./spark/jobs:/spark/jobs:ro
       - ./src:/src:ro
+      - ./monitoreo:/monitoreo:ro
       - ./api:/api:ro
     depends_on:
       - kestra

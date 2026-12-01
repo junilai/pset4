@@ -29,7 +29,8 @@ done
 echo "Kestra responde."
 
 fallidos=0
-for f in /kestra/flows/*.yml; do
+# Flows del PSet 2 (kestra/flows/) y del proyecto final (kestra/*.yml, p. ej. produccion_lotes)
+for f in /kestra/flows/*.yml /kestra/*.yml; do
   intento=1
   while :; do
     body=$(curl -s -u "$AUTH" -X POST -F "fileUpload=@$f" "$URL/api/v1/main/flows/import")
@@ -81,3 +82,14 @@ for f in /spark/jobs/*.py; do
   fi
 done
 echo "Jobs de Spark subidos a namespace files."
+
+# Código del proyecto final -> namespace files (lo usa el flow produccion_lotes)
+for f in /src/*.py /api/p90_entrenamiento.csv; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -u "$AUTH" -X POST \
+    -F "fileContent=@$f" "$URL/api/v1/main/namespaces/ecu911/files?path=$f")
+  if [ "$code" != "200" ]; then
+    echo "ERROR subiendo $f (HTTP $code)" >&2
+    exit 1
+  fi
+done
+echo "Código de src/ subido a namespace files."

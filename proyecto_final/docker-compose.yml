@@ -119,6 +119,8 @@ services:
       - ./kestra:/kestra:ro
       - ./dbt:/dbt:ro
       - ./spark/jobs:/spark/jobs:ro
+      - ./src:/src:ro
+      - ./api:/api:ro
     depends_on:
       - kestra
     profiles: [ingesta, todo]

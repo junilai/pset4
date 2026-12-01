@@ -1,0 +1,59 @@
+id: produccion_lotes
+namespace: ecu911
+description: |
+  Simulación de producción de UN lote semanal (input lote_id, p. ej. L05).
+  Para cada horizonte h en {3, 7}:
+    1. procesar: lee el lote de ECU911.PRODUCCION.LOTES, lo envía a la API (POST /predecir, en
+       bloques de 1000, con lote_id) y guarda el mapa fila -> id_prediccion en LOTES_ENVIOS.
+       Un bloque con error HTTP se registra y se sigue con el siguiente; la tarea termina
+       en código 1 si hubo errores (queda visible en la ejecución).
+    2. evaluar: une las predicciones con el target de los lotes ya maduros (todas sus filas con
+       fecha_obj <= fecha máxima de este lote) y escribe ECU911.PRODUCCION.EVALUACION.
+  Al final dispara el flow `monitoreo` (lo crea la tarea de monitoreo) sin esperarlo.
+
+  Código: src/ se sube a los namespace files de ecu911 (kestra-init, ver deploy_flows.sh) y la
+  tarea corre dentro de un contenedor python en la red pset2, por eso la API es http://api:8000.
+  Lotes consecutivos: ejecutar en orden (L01, L02, ...); cada ejecución evalúa los lotes maduros.
+
+inputs:
+  - id: lote_id
+    type: STRING
+    description: Identificador del lote (L01, L02, ...)
+    validator: ^L\d{2}$
+
+tasks:
+  - id: simular
+    type: io.kestra.plugin.scripts.python.Commands
+    containerImage: python:3.11-slim
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: pset2          # para llegar a http://api:8000
+    namespaceFiles:
+      enabled: true
+      include:
+        - src/**
+        - api/p90_entrenamiento.csv
+    beforeCommands:
+      - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scikit-learn==1.9.1 mlflow==3.18.0 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2
+    env:
+      URL_API: http://api:8000
+      SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+      SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+      SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+      SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+      SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+      SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+    commands:
+      - python -m src.simulacion procesar {{ inputs.lote_id }} --h 3
+      - python -m src.simulacion procesar {{ inputs.lote_id }} --h 7
+      - python -m src.simulacion evaluar {{ inputs.lote_id }} --h 3
+      - python -m src.simulacion evaluar {{ inputs.lote_id }} --h 7
+
+  - id: monitoreo
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: ecu911
+    flowId: monitoreo
+    inputs:
+      lote_id: "{{ inputs.lote_id }}"
+    wait: false
+    inheritLabels: true

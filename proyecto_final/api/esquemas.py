@@ -76,5 +76,5 @@ class RespuestaPrediccion(BaseModel):
     version_modelo: str | None
     run_id: str | None
     horizonte: int
-    umbral: float
+    umbral: float | None  # None cuando decide la regla de respaldo
     respaldo: bool

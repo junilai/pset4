@@ -43,8 +43,10 @@ def regla_respaldo(filas: pd.DataFrame, df_p90: pd.DataFrame, h: int) -> pd.Data
     `filas` requiere cod_canton, dow_obj y prom_4_mismo_dia. Sin fila de P90 para el
     cantón y día: no_alertar (probabilidad 0.0). `probabilidad` es solo informativa.
     """
-    p90 = np.array([np.nan if (v := p90_para(df_p90, h, c, d)) is None else v
-                    for c, d in zip(filas["cod_canton"], filas["dow_obj"])], dtype=float)
+    tabla = df_p90[df_p90["h"] == h][["cod_canton", "dia_semana", "p90"]]
+    claves = pd.DataFrame({"cod_canton": filas["cod_canton"].astype(str).to_numpy(),
+                           "dia_semana": filas["dow_obj"].astype(int).to_numpy()})
+    p90 = claves.merge(tabla, on=["cod_canton", "dia_semana"], how="left")["p90"].to_numpy(dtype=float)
     valor = filas["prom_4_mismo_dia"].to_numpy(dtype=float)
     score = score_regla_negocio(valor, p90)
     alerta = np.nan_to_num(score, nan=-1.0) > 0

@@ -12,6 +12,10 @@ matplotlib==3.11.2
 seaborn==0.13.2
 scipy==1.17.1
 requests==2.34.2
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+pydantic==2.14.4
 pytest==9.2.0
 jupyter==1.1.1
 nbconvert==7.17.2

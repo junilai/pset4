@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+
+from src.experimento import score_regla_negocio
 
 UMBRALES: dict[int, float] = {3: 0.14057, 7: 0.15664}
 
@@ -32,3 +35,22 @@ def p90_para(df_p90: pd.DataFrame, h: int, cod_canton: str, dow_obj: int) -> flo
     fila = df_p90[(df_p90["h"] == h) & (df_p90["cod_canton"] == str(cod_canton))
                   & (df_p90["dia_semana"] == int(dow_obj))]
     return float(fila["p90"].iloc[0]) if len(fila) else None
+
+
+def regla_respaldo(filas: pd.DataFrame, df_p90: pd.DataFrame, h: int) -> pd.DataFrame:
+    """Regla de negocio cuando no hay modelo: alerta si prom_4_mismo_dia > P90.
+
+    `filas` requiere cod_canton, dow_obj y prom_4_mismo_dia. Sin fila de P90 para el
+    cantón y día: no_alertar (probabilidad 0.0). `probabilidad` es solo informativa.
+    """
+    p90 = np.array([np.nan if (v := p90_para(df_p90, h, c, d)) is None else v
+                    for c, d in zip(filas["cod_canton"], filas["dow_obj"])], dtype=float)
+    valor = filas["prom_4_mismo_dia"].to_numpy(dtype=float)
+    score = score_regla_negocio(valor, p90)
+    alerta = np.nan_to_num(score, nan=-1.0) > 0
+    prob = np.where(np.isnan(score), 0.0, np.clip(score, 0.0, 1.0))
+    return pd.DataFrame({
+        "probabilidad": prob,
+        "decision": np.where(alerta, "alertar", "no_alertar"),
+        "respaldo": True,
+    }, index=filas.index)

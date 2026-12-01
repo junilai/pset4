@@ -1,0 +1,36 @@
+id: monitoreo
+namespace: ecu911
+description: Calcula y publica métricas de sistema, modelo y datos. Registra alertas.
+inputs:
+  - id: lote
+    type: STRING
+  - id: observado
+    type: STRING
+tasks:
+  - id: calcular
+    type: io.kestra.plugin.core.http.Request
+    uri: http://api:8000/interno/monitorear
+    method: POST
+    contentType: application/json
+    headers:
+      Authorization: "Bearer {{ envs.worker_token }}"
+    body: |
+      {"lote":{{ inputs.lote | toJson }},"observado":{{ inputs.observado | toJson }}}
+    options:
+      readTimeout: PT3M
+  - id: alertas_lote
+    type: io.kestra.plugin.core.log.Log
+    message: "Lote {{ inputs.lote }}. Diagnóstico {{ json(outputs.calcular.body).diagnostico }}. Alertas: {{ json(outputs.calcular.body).alertas | toJson }}"
+  - id: investigar_caida
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ json(outputs.calcular.body).lote_reentrenar != '' }}"
+    then:
+      - id: lanzar_reentrenamiento
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: reentrenamiento
+        wait: false
+        transmitFailed: false
+        inputs:
+          lote: "{{ json(outputs.calcular.body).lote_reentrenar }}"
+          motivo: desempeno

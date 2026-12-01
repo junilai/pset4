@@ -1,0 +1,3 @@
+accion,destinatario,detalle,id,lote,severidad,timestamp,tipo
+Validar fuente y esperar etiquetas t+3,Equipo de datos / operaciones,tendencia_7_28,L09:deriva,L09,alta,2026-12-01T23:39:03.505103+00:00,deriva
+"Revisar etiquetas, cobertura y sesgo por región",Equipo de datos / operaciones,"PR-AUC bajo el piso, más omisiones que la regla o precisión por debajo de 20%",L09:desempeno,L09,alta,2026-12-01T23:39:05.983857+00:00,desempeno

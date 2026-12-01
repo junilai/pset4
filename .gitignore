@@ -1,17 +1,14 @@
-# Credenciales
 .env
-
-# Python
 .venv/
 __pycache__/
-*.pyc
 .pytest_cache/
 .ipynb_checkpoints/
-
-# Datos y artefactos locales
 data/
+runtime/
 mlruns/
 mlartifacts/
-
-# Sistema
+dbt/target/
+dbt/logs/
+dbt/.user.yml
+*.pyc
 .DS_Store

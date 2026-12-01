@@ -1,0 +1,56 @@
+id: reentrenamiento
+namespace: ecu911
+description: Entrena con etiquetas disponibles, compara y espera una revisión humana.
+concurrency:
+  limit: 1
+  behavior: CANCEL
+inputs:
+  - id: lote
+    type: STRING
+    defaults: ""
+  - id: motivo
+    type: SELECT
+    values: [desempeno, calendario, investigacion_replay]
+    defaults: calendario
+tasks:
+  - id: comparar
+    type: io.kestra.plugin.core.http.Request
+    uri: http://api:8000/interno/reentrenar
+    method: POST
+    contentType: application/json
+    headers:
+      Authorization: "Bearer {{ envs.worker_token }}"
+    body: |
+      {"lote":{% if inputs.lote == '' %}null{% else %}{{ inputs.lote | toJson }}{% endif %},"motivo":{{ inputs.motivo | toJson }}}
+    options:
+      readTimeout: PT15M
+  - id: revisar_comparacion
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ json(outputs.comparar.body).estado == 'pendiente' }}"
+    then:
+      - id: resumen
+        type: io.kestra.plugin.core.log.Log
+        message: "Comparación para revisión: {{ outputs.comparar.body }}"
+      - id: aprobacion
+        type: io.kestra.plugin.core.flow.Pause
+        onResume:
+          - id: aprobado
+            type: BOOL
+            defaults: false
+          - id: motivo
+            type: STRING
+            description: Explica por qué se aprueba o rechaza.
+      - id: aplicar_decision
+        type: io.kestra.plugin.core.http.Request
+        uri: http://api:8000/interno/decidir
+        method: POST
+        contentType: application/json
+        headers:
+          Authorization: "Bearer {{ envs.approval_token }}"
+        body: |
+          {"evento":{{ json(outputs.comparar.body).id | toJson }},"aprueba":{{ outputs.aprobacion.onResume.aprobado }},"motivo":{{ outputs.aprobacion.onResume.motivo | toJson }},"persona":{{ (outputs.aprobacion.resumed.by ?? 'operador_kestra') | toJson }}}
+triggers:
+  - id: calendario
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 7 1 * *"
+    timezone: America/Guayaquil

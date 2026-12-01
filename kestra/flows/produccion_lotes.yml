@@ -1,0 +1,54 @@
+id: produccion_lotes
+namespace: ecu911
+description: Puntúa períodos sucesivos y concilia el target únicamente después del horizonte.
+concurrency:
+  limit: 1
+  behavior: QUEUE
+inputs:
+  - id: incluir_inducido
+    type: BOOL
+    defaults: false
+tasks:
+  - id: periodos
+    type: io.kestra.plugin.core.flow.ForEach
+    concurrencyLimit: 1
+    values:
+      - {id: L01, desde: "2026-03-01", hasta: "2026-03-20"}
+      - {id: L02, desde: "2026-03-21", hasta: "2026-04-09"}
+      - {id: L03, desde: "2026-04-10", hasta: "2026-04-29"}
+      - {id: L04, desde: "2026-04-30", hasta: "2026-05-19"}
+      - {id: L05, desde: "2026-05-20", hasta: "2026-06-08"}
+      - {id: L06, desde: "2026-06-09", hasta: "2026-06-28"}
+      - {id: L07, desde: "2026-06-29", hasta: "2026-07-18"}
+      - {id: L08, desde: "2026-07-19", hasta: "2026-08-07"}
+      - {id: L09, desde: "2026-08-08", hasta: "2026-08-25"}
+    tasks:
+      - id: generar
+        type: io.kestra.plugin.core.http.Request
+        uri: http://api:8000/interno/lote
+        method: POST
+        contentType: application/json
+        headers:
+          Authorization: "Bearer {{ envs.worker_token }}"
+        body: |
+          {"lote":"{{ fromJson(taskrun.value).id }}","desde":"{{ fromJson(taskrun.value).desde }}","hasta":"{{ fromJson(taskrun.value).hasta }}","inducir":{{ inputs.incluir_inducido and fromJson(taskrun.value).id == 'L09' }}}
+        options:
+          readTimeout: PT3M
+      - id: monitorear_periodo
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: monitoreo
+        wait: true
+        transmitFailed: true
+        inputs:
+          lote: "{{ fromJson(taskrun.value).id }}"
+          observado: "{{ fromJson(taskrun.value).hasta }}"
+  - id: conciliar_final
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: ecu911
+    flowId: monitoreo
+    wait: true
+    transmitFailed: true
+    inputs:
+      lote: L09
+      observado: "2026-08-28"

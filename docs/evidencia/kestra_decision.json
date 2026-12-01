@@ -1,0 +1,54 @@
+{
+  "comprobado_en": "2026-12-01T23:53:37.047870+00:00",
+  "id": "5svJwCowELQrcQ54PPZM4R",
+  "flowId": "reentrenamiento",
+  "state": "SUCCESS",
+  "historial": [
+    {
+      "state": "CREATED",
+      "date": "2026-12-01T23:52:16.782666Z"
+    },
+    {
+      "state": "RUNNING",
+      "date": "2026-12-01T23:52:17.173725Z"
+    },
+    {
+      "state": "PAUSED",
+      "date": "2026-12-01T23:52:35.116983Z"
+    },
+    {
+      "state": "RESTARTED",
+      "date": "2026-12-01T23:53:34.438458Z"
+    },
+    {
+      "state": "RUNNING",
+      "date": "2026-12-01T23:53:34.613109Z"
+    },
+    {
+      "state": "SUCCESS",
+      "date": "2026-12-01T23:53:35.112182Z"
+    }
+  ],
+  "tareas": [
+    {
+      "taskId": "comparar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "revisar_comparacion",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "resumen",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "aprobacion",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "aplicar_decision",
+      "state": "SUCCESS"
+    }
+  ]
+}

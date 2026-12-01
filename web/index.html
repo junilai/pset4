@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Panel de operación y monitoreo del proyecto ECU 911.">
+  <title>Pulso operativo · ECU 911</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top">
+    <div class="brand"><span class="marca" aria-hidden="true">∿</span><div><strong>Pulso operativo</strong><span>ECU 911 · Proyecto académico</span></div></div>
+    <nav id="navega" aria-label="Secciones" hidden>
+      <button data-view="resumen" aria-current="page">Monitoreo</button>
+      <button data-view="consulta">Consultar</button>
+      <button data-view="guia">Guía rápida</button>
+    </nav>
+    <button id="salir" class="quiet" type="button" hidden>Cerrar sesión</button>
+  </header>
+  <main id="contenido">
+    <section id="acceso" class="login">
+      <div class="login-story">
+        <p class="eyebrow">Planificación de emergencias</p>
+        <h1>Anticipa la demanda con tres días de margen.</h1>
+        <p>Consulta alertas de alta demanda, compara el desempeño con la regla estacional y revisa qué versión produjo cada resultado.</p>
+        <div class="pulse" aria-hidden="true"><span></span><span></span><span></span><i>∿</i></div>
+        <p class="small muted-on-dark">Una alerta abre una revisión operativa.</p>
+      </div>
+      <form id="login" class="box login-form">
+        <p class="eyebrow">Espacio de trabajo</p>
+        <h2>Iniciar sesión</h2>
+        <p class="muted">Usa la cuenta habilitada por el administrador del proyecto.</p>
+        <label for="usuario">Usuario</label>
+        <input id="usuario" autocomplete="username" required minlength="3" maxlength="64">
+        <label for="clave">Contraseña</label>
+        <div class="password"><input id="clave" type="password" autocomplete="current-password" required maxlength="256"><button id="mostrar" type="button" aria-controls="clave" aria-pressed="false">Mostrar</button></div>
+        <button class="primary" type="submit">Entrar al tablero</button>
+        <p id="error" role="alert" class="feedback"></p>
+      </form>
+    </section>
+    <div id="app" hidden>
+      <section id="resumen" aria-labelledby="titulo">
+        <div class="hero">
+          <div><p class="eyebrow">Centro de monitoreo · Horizonte t+3</p><h1 id="titulo">Panorama operativo</h1><p>Demanda inusualmente alta por cantón y día.</p></div>
+          <div class="activo"><span id="mode">Consultando modelo</span><strong id="version">—</strong><span id="sesion"></span></div>
+        </div>
+        <div class="toolbar"><div><h2>Resultados por lote</h2><p id="rango" class="muted"></p></div><label>Lote<select id="lote"></select></label><button id="refresh" class="quiet" type="button">Actualizar</button></div>
+        <p id="estado" class="muted" role="status"></p>
+        <div id="kpis" class="kpis"></div>
+        <div class="charts">
+          <article class="box"><h3>Picos de demanda omitidos</h3><p class="muted">Menos omisiones significa más tiempo para coordinar.</p><canvas id="grafico" width="760" height="250" role="img" aria-label="Comparación de omisiones por lote, con tabla debajo"></canvas><p class="legend"><span>Modelo</span><span>Regla estacional</span></p></article>
+          <article class="box"><h3>Alertas y seguimiento</h3><ul id="alertas" class="alerts"></ul></article>
+        </div>
+        <div class="details">
+          <article class="box"><h3>Señales del lote</h3><dl id="metricas"></dl><h3>Distribución de probabilidad</h3><div id="histograma" class="histograma"></div></article>
+          <article class="box"><h3>Deriva y calidad de datos</h3><div class="scroll"><table><thead><tr><th>Variable</th><th>PSI</th><th>Faltantes</th><th>Fuera de rango</th><th>Categorías nuevas</th></tr></thead><tbody id="deriva"></tbody></table></div></article>
+        </div>
+        <article class="box"><h3>Comparación por región</h3><div class="scroll"><table><thead><tr><th>Región</th><th>Filas</th><th>PR-AUC</th><th>Tasa de alertas</th><th>Omisiones</th></tr></thead><tbody id="regiones"></tbody></table></div></article>
+        <article class="box"><h3>Historial de lotes</h3><div class="scroll"><table><thead><tr><th>Lote</th><th>Versión</th><th>PR-AUC</th><th>Modelo</th><th>Regla</th><th>Sin actuar</th><th>Reentrenamiento</th></tr></thead><tbody id="historial"></tbody></table></div></article>
+      </section>
+      <section id="consulta" hidden aria-labelledby="consulta-titulo">
+        <div class="section-head"><p class="eyebrow">Servicio t+3</p><h1 id="consulta-titulo">Consultar una predicción</h1><p>Ingresa los datos al cierre del día de observación. Los calendarios se calculan con tres días de anticipación.</p></div>
+        <div class="details consulta">
+          <form id="prediccion" class="box"><h2>Datos del cantón</h2><p id="permiso" class="muted"></p><div id="campos" class="campos"></div><div class="acciones"><button id="ejemplo" type="button" class="quiet">Cargar ejemplo</button><button id="enviar" type="submit" class="primary">Consultar</button></div></form>
+          <article class="box resultado"><h2>Resultado auditable</h2><div id="resultado" role="status" aria-live="polite">La decisión, la versión y el identificador aparecerán aquí.</div></article>
+        </div>
+      </section>
+      <section id="guia" hidden aria-labelledby="guia-titulo">
+        <div class="section-head"><p class="eyebrow">Primer recorrido</p><h1 id="guia-titulo">De los datos a la decisión</h1><p>Aprende a leer el tablero y a interpretar una alerta.</p></div>
+        <div class="guide">
+          <details class="box" open><summary>Elige un lote y verifica su cobertura</summary><p>Cada lote reúne varios días. La verdad de t+3 llega después. Una fila pendiente indica que todavía no podemos medir aciertos u omisiones.</p></details>
+          <details class="box"><summary>Compara con la regla habitual</summary><p>El gráfico muestra cuántos picos pasaron sin alerta con cada estrategia. La regla usa el promedio de cuatro semanas equivalentes. Revisa también el volumen de avisos y quién los atendería.</p></details>
+          <details class="box"><summary>Investiga una alerta antes de actuar</summary><p>Una alerta de deriva indica que cambiaron las entradas. Consulta la variable y el desempeño disponible. La coordinación preventiva requiere una persona responsable y contrastar fuentes operativas.</p></details>
+          <details class="box"><summary>Prueba una consulta y guarda su identificador</summary><p>En Consultar, carga el ejemplo y envíalo con una cuenta operadora. Conserva el identificador si necesitas rastrear la decisión. Cuando se usa respaldo aparece la regla estacional.</p></details>
+          <details class="box"><summary>Revisa un cambio de modelo</summary><p>El historial muestra los reentrenamientos y su decisión. La comparación se hace sobre el mismo lote etiquetado. La aprobación se registra en Kestra junto con su motivo.</p></details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>ECU 911 · Ciencia de Datos <span>Apoyo a la planificación y revisión humana</span></footer>
+</body>
+</html>

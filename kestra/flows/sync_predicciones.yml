@@ -1,0 +1,16 @@
+id: sync_predicciones
+namespace: ecu911
+description: Envía a Snowflake la outbox, incluidas consultas directas de la API.
+tasks:
+  - id: sync
+    type: io.kestra.plugin.core.http.Request
+    uri: http://api:8000/interno/sync
+    method: POST
+    contentType: application/json
+    headers:
+      Authorization: "Bearer {{ envs.worker_token }}"
+    body: "{}"
+triggers:
+  - id: carga_periodica
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "*/10 * * * *"

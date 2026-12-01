@@ -1,0 +1,16 @@
+{
+  "dataset_sha256": "4f2c2c024d1eb5eb2d9a7ee37ffd8a32a781448043aa13278006c3f323e8137a",
+  "tabla_origen": "OBT_LOCAL_CSV",
+  "gold": "ECU911.GOLD.FCT_EMERGENCIAS_CANTON_DIA,ECU911.GOLD.DIM_CANTON,ECU911.GOLD.DIM_FECHA",
+  "fecha_corte": "2026-09-30",
+  "train_end": "2026-02-28",
+  "train_start": "2021-07-29",
+  "umbral_negocio": 0.14057,
+  "horizonte": 3,
+  "run_pset3_referencia": "8ef2ae5e31c94cdd856e635b91acf08f",
+  "run_id": "e638ea92453f4530866d7768e02c4f58",
+  "version": "1",
+  "pr_auc_holdout_local": 0.26258440540866695,
+  "pr_auc_fixture": 0.23790831527586517,
+  "tamano": 2048
+}

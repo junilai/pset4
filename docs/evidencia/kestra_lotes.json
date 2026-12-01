@@ -1,0 +1,102 @@
+{
+  "comprobado_en": "2026-12-01T23:51:14.187074+00:00",
+  "id": "BkCSZ2rba1eoO5poOJbQT",
+  "flowId": "produccion_lotes",
+  "state": "SUCCESS",
+  "historial": [
+    {
+      "state": "CREATED",
+      "date": "2026-12-01T23:49:55.634535Z"
+    },
+    {
+      "state": "RUNNING",
+      "date": "2026-12-01T23:49:55.928335Z"
+    },
+    {
+      "state": "SUCCESS",
+      "date": "2026-12-01T23:51:14.049959Z"
+    }
+  ],
+  "tareas": [
+    {
+      "taskId": "periodos",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "monitorear_periodo",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "conciliar_final",
+      "state": "SUCCESS"
+    }
+  ]
+}

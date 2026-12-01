@@ -1,0 +1,102 @@
+{
+  "entorno": "registro_clonado_para_replay",
+  "imagen_reconstruida": false,
+  "antes": {
+    "nombre": "ecu911-t3-modelo",
+    "alias": "champion",
+    "version": "1",
+    "run_id": "e638ea92453f4530866d7768e02c4f58",
+    "umbral": 0.14057,
+    "snapshot_sha256": "4f2c2c024d1eb5eb2d9a7ee37ffd8a32a781448043aa13278006c3f323e8137a",
+    "tabla_origen": "OBT_LOCAL_CSV",
+    "corte_entrenamiento": "2026-02-28",
+    "fuente": "replay_local",
+    "modo": "champion"
+  },
+  "version_temporal": {
+    "nombre": "ecu911-t3-modelo",
+    "alias": "champion",
+    "version": "3",
+    "run_id": "ce0a5c35631f441daf6f47e1880d20c8",
+    "umbral": 0.2612534648085293,
+    "snapshot_sha256": "4f2c2c024d1eb5eb2d9a7ee37ffd8a32a781448043aa13278006c3f323e8137a",
+    "tabla_origen": "OBT_LOCAL_CSV",
+    "corte_entrenamiento": "2026-08-07",
+    "fuente": "reentrenamiento",
+    "modo": "champion"
+  },
+  "rollback": {
+    "nombre": "ecu911-t3-modelo",
+    "alias": "champion",
+    "version": "1",
+    "run_id": "e638ea92453f4530866d7768e02c4f58",
+    "umbral": 0.14057,
+    "snapshot_sha256": "4f2c2c024d1eb5eb2d9a7ee37ffd8a32a781448043aa13278006c3f323e8137a",
+    "tabla_origen": "OBT_LOCAL_CSV",
+    "corte_entrenamiento": "2026-02-28",
+    "fuente": "replay_local",
+    "modo": "champion"
+  },
+  "ejemplo_solicitud": {
+    "fecha": "2026-03-01",
+    "cod_canton": "0603",
+    "dia_semana": 7,
+    "n_emergencias": 3,
+    "n_seguridad_ciudadana": 2,
+    "n_gestion_sanitaria": 0,
+    "n_transito_movilidad": 0,
+    "n_servicios_municipales": 0,
+    "n_gestion_siniestros": 0,
+    "n_servicio_militar": 1,
+    "n_gestion_riesgos": 0,
+    "n_sin_servicio": 0,
+    "lag_1d": 0.0,
+    "lag_7d": 7.0,
+    "lag_14d": 11.0,
+    "lag_28d": 6.0,
+    "media_prev_7d": 6.0,
+    "media_prev_28d": 7.964285714285714,
+    "prom_4_mismo_dia": 6.25,
+    "tendencia_7_28": 0.7808764940239042,
+    "dow_obj": 3,
+    "mes_obj": 3,
+    "es_feriado_obj": 0,
+    "es_feriado": 0,
+    "region": "Sierra"
+  },
+  "valida": {
+    "id_prediccion": "f431a0dae5e94640b2b245b7b1a7f231",
+    "probabilidad": 0.0607459708706511,
+    "decision": "mantener_planificacion",
+    "version_modelo": "1",
+    "run_id": "e638ea92453f4530866d7768e02c4f58",
+    "respaldo": false,
+    "motivo_respaldo": null,
+    "fecha_objetivo": "2026-03-04",
+    "latencia_ms": 63.3611
+  },
+  "invalida": {
+    "status": 422,
+    "detail": [
+      {
+        "loc": [
+          "body",
+          "region"
+        ],
+        "msg": "Input should be 'Costa', 'Sierra', 'Amazonía', 'Insular' or 'No delimitada'",
+        "type": "literal_error"
+      }
+    ]
+  },
+  "respaldo": {
+    "id_prediccion": "417d626041ae47e0a60504beaae86ea2",
+    "probabilidad": null,
+    "decision": "mantener_planificacion",
+    "version_modelo": "regla-estacional-v1",
+    "run_id": null,
+    "respaldo": true,
+    "motivo_respaldo": "interruptor_respaldo",
+    "fecha_objetivo": "2026-03-04",
+    "latencia_ms": 0.6599
+  }
+}

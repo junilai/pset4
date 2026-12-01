@@ -1,0 +1,50 @@
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.pkl
+    predict_fn: predict
+    python_version: 3.12.10
+  sklearn:
+    code: null
+    pickled_model: model.pkl
+    serialization_format: cloudpickle
+    sklearn_version: 1.9.1
+    skops_trusted_types: null
+is_signature_from_type_hint: false
+mlflow_version: 3.18.0
+model_id: null
+model_size_bytes: 682281
+model_uuid: 79467a60048243c4ae1abd847b1e1452
+prompts: null
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "string", "name": "cod_canton", "required": true}, {"type": "long",
+    "name": "dia_semana", "required": true}, {"type": "long", "name": "n_emergencias",
+    "required": true}, {"type": "long", "name": "n_seguridad_ciudadana", "required":
+    true}, {"type": "long", "name": "n_gestion_sanitaria", "required": true}, {"type":
+    "long", "name": "n_transito_movilidad", "required": true}, {"type": "long", "name":
+    "n_servicios_municipales", "required": true}, {"type": "long", "name": "n_gestion_siniestros",
+    "required": true}, {"type": "long", "name": "n_servicio_militar", "required":
+    true}, {"type": "long", "name": "n_gestion_riesgos", "required": true}, {"type":
+    "long", "name": "n_sin_servicio", "required": true}, {"type": "double", "name":
+    "lag_1d", "required": true}, {"type": "double", "name": "lag_7d", "required":
+    true}, {"type": "double", "name": "lag_14d", "required": true}, {"type": "double",
+    "name": "lag_28d", "required": true}, {"type": "double", "name": "media_prev_7d",
+    "required": true}, {"type": "double", "name": "media_prev_28d", "required": true},
+    {"type": "double", "name": "prom_4_mismo_dia", "required": true}, {"type": "double",
+    "name": "tendencia_7_28", "required": true}, {"type": "long", "name": "dow_obj",
+    "required": true}, {"type": "integer", "name": "mes_obj", "required": true}, {"type":
+    "integer", "name": "es_feriado_obj", "required": true}, {"type": "integer", "name":
+    "es_feriado", "required": true}, {"type": "string", "name": "region", "required":
+    true}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float64", "shape": [-1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-01 23:26:45.456715'

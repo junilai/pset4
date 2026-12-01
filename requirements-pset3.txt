@@ -1,0 +1,4 @@
+-r requirements-dev.txt
+timesfm[torch]==3.0.2
+torch==2.15.0
+huggingface-hub==2.4.0

@@ -1,0 +1,21 @@
+id: ingesta
+namespace: ecu911
+description: Ejecuta el pipeline heredado. El setup administrativo se hace por separado.
+inputs:
+  - id: desde
+    type: STRING
+    defaults: 2021-07
+  - id: hasta
+    type: STRING
+    defaults: 2026-08
+tasks:
+  - id: pipeline
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: ecu911
+    flowId: run_all
+    wait: true
+    transmitFailed: true
+    inputs:
+      desde: "{{ inputs.desde }}"
+      hasta: "{{ inputs.hasta }}"
+      setup: false

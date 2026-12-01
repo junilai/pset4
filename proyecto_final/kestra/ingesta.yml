@@ -1,0 +1,44 @@
+id: ingesta
+namespace: ecu911
+description: |
+  Ingesta de meses nuevos con la tubería del PSet 2 (sin tocar sus flows):
+  1. ingest_month -> un subflow por cada mes de la lista (BRONZE, idempotente).
+  2. transform    -> dbt (SILVER/GOLD + tests) -> Spark (OBT) -> reconciliación (una sola vez, al final).
+  Ejemplo de entrada: ["2026-09","2026-10"]. Un mes no publicado queda en WARNING y no detiene a los demás.
+
+inputs:
+  - id: meses
+    type: ARRAY
+    itemType: STRING
+    defaults: ["2026-09", "2026-10"]
+    description: Meses a cargar en formato YYYY-MM
+
+tasks:
+  - id: validar_meses
+    type: io.kestra.plugin.core.execution.Fail
+    condition: "{{ inputs.meses | length == 0 }}"
+    errorMessage: "La lista de meses está vacía."
+
+  - id: each_month
+    type: io.kestra.plugin.core.flow.ForEach
+    values: "{{ inputs.meses }}"
+    concurrencyLimit: 2
+    tasks:
+      - id: ingest_month
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: ingest_month
+        inputs:
+          month: "{{ taskrun.value }}"
+        wait: true
+        transmitFailed: true
+        inheritLabels: true
+        allowFailure: true
+
+  - id: transform
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: ecu911
+    flowId: transform
+    wait: true
+    transmitFailed: true
+    inheritLabels: true

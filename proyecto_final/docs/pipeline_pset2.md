@@ -159,5 +159,6 @@ los resultados verificados y las limitaciones.
 ## Apagar
 ```powershell
 docker compose --profile todo stop      # conserva todo (flows, historial de Kestra); los datos viven en Snowflake
-docker compose --profile todo down -v    # borra también los volúmenes (historial de Kestra); Snowflake no se toca
+docker compose --profile todo down       # apaga y quita los contenedores; conserva los volúmenes; Snowflake no se toca
 ```
+> **NO usar `down -v`:** borra los volúmenes `pset2_*`, incluido el Model Registry de MLflow (champion/challenger) y el historial de Kestra.

@@ -184,9 +184,11 @@ services:
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
     environment:
       SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-2}
-      # Debe quedar por debajo del mem_limit de este contenedor (1g) para dejar margen
-      # a la JVM del worker; si los executors superan el límite, el kernel los mata (OOM).
-      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-768m}
+      # Memoria que el worker ofrece a los executors. Debe quedar por debajo del
+      # mem_limit de este contenedor (1536m, margen para la JVM del worker) y ser
+      # >= la memoria por executor de spark-submit (default 1g). Si no, no hay
+      # executors disponibles o el kernel los mata (OOM).
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-1g}
       SPARK_NO_DAEMONIZE: "true"
     ports:
       - "8091:8081"                   # UI del worker
@@ -195,7 +197,7 @@ services:
     depends_on:
       - spark-master
     profiles: [ingesta, todo]
-    mem_limit: 1g
+    mem_limit: 1536m
     networks: [pset2]
 
   # ===========================================================================

@@ -294,3 +294,28 @@ services:
       mlflow:
         condition: service_healthy
     networks: [pset2]
+
+  # ===========================================================================
+  # Tablero Streamlit (perfil "ml"): lee ECU911.PRODUCCION; sin conexión usa los
+  # CSV de docs/ (monitoreo, alertas, reentrenamientos). http://localhost:8501
+  # ===========================================================================
+  tablero:
+    image: pset4-tablero:local
+    build:
+      context: .
+      dockerfile: tablero/Dockerfile
+    profiles: [ml, todo]
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "8501:8501"
+    environment:
+      SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
+      SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
+      SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD:-}
+      SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE:-}
+      SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE:-}
+      SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE:-ECU911}
+    volumes:
+      - ./docs:/app/docs:ro
+    networks: [pset2]

@@ -149,7 +149,7 @@ class IOSnowflake:
     def __init__(self, conexion: Callable[[], object] = _conectar):
         self._conexion = conexion
 
-    def _consulta(self, sql: str, params: tuple = ()) -> pd.DataFrame:
+    def consultar(self, sql: str, params: tuple = ()) -> pd.DataFrame:
         con = self._conexion()
         try:
             cur = con.cursor()
@@ -162,6 +162,19 @@ class IOSnowflake:
             if c in df:
                 df[c] = pd.to_datetime(df[c])
         return df
+
+    def leer_predicciones_resumen(self) -> pd.DataFrame:
+        """Columnas lote_id, h, latencia_ms, respaldo, version_modelo de PREDICCIONES (solo lectura)."""
+        return self.consultar(f"SELECT LOTE_ID, HORIZONTE AS H, LATENCIA_MS, RESPALDO, VERSION_MODELO "
+                              f"FROM {ESQUEMA}.PREDICCIONES WHERE LOTE_ID IS NOT NULL")
+
+    def leer_evaluacion_conteos(self) -> pd.DataFrame:
+        return self.consultar(f"SELECT LOTE_ID, H, COUNT(*) AS FILAS_EVALUADAS, SUM(Y) AS POSITIVOS "
+                              f"FROM {ESQUEMA}.EVALUACION GROUP BY LOTE_ID, H")
+
+    def leer_envios_conteos(self) -> pd.DataFrame:
+        return self.consultar(f"SELECT LOTE_ID, H, COUNT(*) AS ENVIADAS "
+                              f"FROM {ESQUEMA}.LOTES_ENVIOS GROUP BY LOTE_ID, H")
 
     def _ejecutar(self, sql: str, params: tuple = ()) -> None:
         con = self._conexion()
@@ -196,7 +209,7 @@ class IOSnowflake:
                 "RUN_ID VARCHAR, N_OBJ NUMBER, Y NUMBER, PROB_REGLA FLOAT, DECISION_REGLA VARCHAR")
 
     def leer_lote(self, lote_id: str, h: int) -> pd.DataFrame:
-        return self._consulta(f"SELECT * FROM {ESQUEMA}.LOTES WHERE LOTE_ID = %s AND H = %s "
+        return self.consultar(f"SELECT * FROM {ESQUEMA}.LOTES WHERE LOTE_ID = %s AND H = %s "
                               "ORDER BY COD_CANTON, FECHA", (lote_id, h))
 
     def borrar_envios(self, lote_id: str, h: int) -> None:
@@ -207,17 +220,17 @@ class IOSnowflake:
         self._escribir(df, "LOTES_ENVIOS")
 
     def leer_targets(self, h: int, hasta_lote: str) -> pd.DataFrame:
-        return self._consulta(f"SELECT * FROM {ESQUEMA}.LOTES_TARGET WHERE H = %s AND LOTE_ID <= %s",
+        return self.consultar(f"SELECT * FROM {ESQUEMA}.LOTES_TARGET WHERE H = %s AND LOTE_ID <= %s",
                               (h, hasta_lote))
 
     def fecha_lote(self, lote_id: str, h: int) -> pd.Timestamp:
-        df = self._consulta(f"SELECT MAX(FECHA) AS fecha FROM {ESQUEMA}.LOTES WHERE LOTE_ID = %s AND H = %s",
+        df = self.consultar(f"SELECT MAX(FECHA) AS fecha FROM {ESQUEMA}.LOTES WHERE LOTE_ID = %s AND H = %s",
                             (lote_id, h))
         return df["fecha"].iloc[0]
 
     def leer_envios_predicciones(self, lotes: list[str], h: int) -> pd.DataFrame:
         marcas = ", ".join(["%s"] * len(lotes))
-        return self._consulta(
+        return self.consultar(
             f"SELECT e.LOTE_ID, e.H, e.COD_CANTON, e.FECHA, e.FECHA_OBJ, e.ID_PREDICCION, "
             f"p.PROBABILIDAD, p.DECISION, p.RESPALDO, p.VERSION_MODELO, p.RUN_ID "
             f"FROM {ESQUEMA}.LOTES_ENVIOS e JOIN {ESQUEMA}.PREDICCIONES p "
@@ -226,7 +239,7 @@ class IOSnowflake:
 
     def leer_features(self, lotes: list[str], h: int) -> pd.DataFrame:
         marcas = ", ".join(["%s"] * len(lotes))
-        return self._consulta(f"SELECT LOTE_ID, H, COD_CANTON, FECHA, DOW_OBJ, PROM_4_MISMO_DIA "
+        return self.consultar(f"SELECT LOTE_ID, H, COD_CANTON, FECHA, DOW_OBJ, PROM_4_MISMO_DIA "
                               f"FROM {ESQUEMA}.LOTES WHERE H = %s AND LOTE_ID IN ({marcas})", (h, *lotes))
 
     def reemplazar_evaluacion(self, df: pd.DataFrame, lotes: list[str], h: int) -> None:
@@ -290,6 +303,31 @@ def evaluar_lotes_maduros(hasta_lote: str, h: int, *, io=None,
     out = unir_evaluacion(envios_pred, maduros, features, df_p90, h)
     io.reemplazar_evaluacion(out, lotes, h)
     return out
+
+
+def resumir_predicciones(pred: pd.DataFrame) -> pd.DataFrame:
+    """Por (lote_id, h): predicciones, latencia p50/p95 por solicitud (ms), tasa de respaldo y versiones."""
+    if pred.empty:
+        return pd.DataFrame(columns=["lote_id", "h", "predicciones", "lat_ms_p50", "lat_ms_p95",
+                                     "tasa_respaldo", "versiones"])
+    g = pred.groupby(["lote_id", "h"])
+    return pd.DataFrame({
+        "predicciones": g.size(),
+        "lat_ms_p50": g["latencia_ms"].median(),
+        "lat_ms_p95": g["latencia_ms"].quantile(0.95),
+        "tasa_respaldo": g["respaldo"].apply(lambda x: float(x.astype(bool).mean())),
+        "versiones": g["version_modelo"].apply(lambda x: ",".join(sorted(x.dropna().astype(str).unique()))),
+    }).reset_index()
+
+
+def resumen_produccion(io=None) -> pd.DataFrame:
+    """Solo lectura de lo que dejaron las ejecuciones de Kestra: enviadas (LOTES_ENVIOS),
+    predicciones/latencia/respaldo/versiones (PREDICCIONES) y filas evaluadas (EVALUACION)."""
+    io = io or IOSnowflake()
+    out = io.leer_envios_conteos().merge(resumir_predicciones(io.leer_predicciones_resumen()),
+                                         on=["lote_id", "h"], how="outer")
+    out = out.merge(io.leer_evaluacion_conteos(), on=["lote_id", "h"], how="left")
+    return out.sort_values(["h", "lote_id"]).reset_index(drop=True)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -167,3 +167,21 @@ def test_evaluar_idempotente_reemplaza_por_lote_y_h():
     evaluar_lotes_maduros("L02", 3, io=io, df_p90=pd.DataFrame({"h": [3], "cod_canton": ["0101"],
                                                                   "dia_semana": [1], "p90": [3.0]}))
     assert io.evaluacion is not None and io.evaluacion[1] == ["L01"]
+
+
+def test_resumen_produccion_solo_lee_y_resume():
+    from src.simulacion import resumen_produccion
+
+    class Lector:
+        def leer_envios_conteos(self):
+            return pd.DataFrame({"lote_id": ["L01", "L01"], "h": [3, 7], "enviadas": [4, 4]})
+        def leer_predicciones_resumen(self):
+            return pd.DataFrame({"lote_id": ["L01"] * 4, "h": [3] * 4, "latencia_ms": [10., 20., 30., 40.],
+                                 "respaldo": [False, False, False, True], "version_modelo": ["3", "3", "3", None]})
+        def leer_evaluacion_conteos(self):
+            return pd.DataFrame({"lote_id": ["L01"], "h": [3], "filas_evaluadas": [4], "positivos": [1]})
+
+    r = resumen_produccion(Lector()).set_index(["lote_id", "h"])
+    assert r.loc[("L01", 3), "predicciones"] == 4 and r.loc[("L01", 3), "tasa_respaldo"] == 0.25
+    assert r.loc[("L01", 3), "versiones"] == "3" and r.loc[("L01", 3), "filas_evaluadas"] == 4
+    assert r.loc[("L01", 7), "enviadas"] == 4 and pd.isna(r.loc[("L01", 7), "predicciones"])

@@ -1,0 +1,45 @@
+# Umbrales de alerta del monitoreo (plantilla del enunciado: métrica, umbral, ventana, severidad,
+# quién recibe, acción). Los lee monitoreo/alertas.py; cambiar un umbral no requiere tocar código.
+
+# --- Deriva de datos: PSI por variable contra la distribución de entrenamiento del champion ---------
+# Convención de la industria (scorecards de crédito y monitoreo de modelos): PSI < 0.1 sin cambio
+# relevante, 0.1-0.25 cambio moderado (vigilar), > 0.25 cambio grande (investigar). No se re-tunean
+# con los datos de producción para no ajustar la alarma al resultado. La alerta la decide el PSI;
+# KS y chi² se guardan en MONITOREO solo como respaldo.
+psi:
+  media: 0.1
+  alta: 0.25
+
+# --- Deriva conceptual: PR-AUC de un lote ya madurado vs la CV del PSet 3 ---------------------------
+# Alerta si PR-AUC del lote < media_CV - k * desv_CV (k = 2). La media y la desviación son las del
+# champion (HistGradientBoosting afinado) en la validación cruzada temporal de 5 pliegues.
+# Fuente: docs/resultados/tuning_resumen.csv (pr_auc_tuned, std_tuned); coinciden con
+# seleccion_cv.csv (t+3: 0.1852 ± 0.0538; t+7: 0.1844 ± 0.0565, redondeados a 4 decimales).
+# La desviación es entre pliegues (alta: ~30 % de la media), por eso el piso queda en ~0.08.
+concepto:
+  k_desviaciones: 2
+  cv:
+    3: {media: 0.18524, desv: 0.05383}
+    7: {media: 0.18443, desv: 0.05654}
+
+# --- Sistema ------------------------------------------------------------------------------------------
+# 5xx > 1 %: tolerancia de un servicio sin fallos esperados; el lote se envía en ~2 bloques por
+# horizonte, así que un solo 5xx ya dispara (es lo deseado: el 5xx no es ruido).
+# p95 de latencia > 2000 ms por solicitud: la simulación envía bloques de 1000 filas; el modelo
+# (HistGradientBoosting) responde un bloque en decenas de ms, así que 2 s marca una degradación
+# clara (red, memoria, modelo cargándose) y no una variación normal. Ajustar tras la corrida real.
+sistema:
+  tasa_5xx_max: 0.01
+  latencia_p95_ms_max: 2000
+
+# --- Calidad de datos (por variable, por lote) ------------------------------------------------------
+calidad:
+  faltantes_pct_max: 5          # % de nulos en una variable (el entrenamiento casi no tiene)
+  fuera_rango_pct_max: 5        # % de valores fuera de [min, max] del entrenamiento
+  categorias_no_vistas_max: 0   # cualquier categoría (cantón/región) ausente del entrenamiento
+
+# --- Destinatarios (quién recibe) ----------------------------------------------------------------------
+destinatarios:
+  datos: Equipo de datos (ingeniería de datos)
+  modelo: Responsable del modelo (ciencia de datos)
+  sistema: Equipo de plataforma / operación de la API

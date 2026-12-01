@@ -32,6 +32,32 @@ concepto:
     3: {media: 0.18524, desv: 0.05383}
     7: {media: 0.18443, desv: 0.05654}
 
+# --- Reentrenamiento (src/reentrenar.py, lo evalúa monitoreo/ejecutar.py tras cada lote) ----------
+# Disparador por desempeño: en los últimos `n_consecutivos` lotes madurados (todos) PR-AUC < piso de
+# `concepto` (media - 2 desv) O tasa de FN > media + k_desviaciones_fn * desv de la tasa de FN de la CV.
+#   - Tasa de FN = FN / positivos con el umbral de producción (0.14057 / 0.15664): es la métrica de
+#     negocio de la regla de promoción y se puede comparar entre lotes de distinto tamaño/prevalencia.
+#   - k = 2 desviaciones, como la alerta de concepto: un lote normal cae fuera solo ~2-5 % de las veces;
+#     exigir 2 lotes seguidos baja la falsa alarma a < 0.5 % (si los lotes fueran independientes) sin esperar mucho
+#     (con h = 3 un lote semanal madura al lote siguiente: la respuesta llega ~2 semanas después).
+# Disparador por calendario: cada `cada_k_lotes` lotes procesados desde el último reentrenamiento
+# (~2 meses), para incorporar la deriva natural de prevalencia (6-14 % por año en el PSet 3).
+# La deriva de datos (PSI) sola nunca dispara. Mientras haya un reentrenamiento abierto (último estado
+# `disparado` o `pendiente` en ECU911.PRODUCCION.REENTRENAMIENTOS) no se vuelve a disparar.
+#
+# `negocio`: media y desviación entre pliegues de la tasa de FN en los OOF del champion (oof.parquet de
+# su corrida de tuning). PENDIENTE: los null se llenan con `python scripts/calcular_desv_negocio.py`
+# (necesita MLflow). Mientras sean null, el disparador y la regla de promoción fallan con un error claro.
+reentrenamiento:
+  n_consecutivos: 2
+  cada_k_lotes: 8
+  k_desviaciones_fn: 2
+  peso_recientes: 3.0     # sample_weight de los lotes de producción más recientes (el resto pesa 1)
+  n_recientes: 8          # cuántos lotes recientes llevan ese peso (~2 meses)
+  negocio:
+    3: {tasa_fn_media: null, tasa_fn_desv: null}   # PENDIENTE: scripts/calcular_desv_negocio.py
+    7: {tasa_fn_media: null, tasa_fn_desv: null}   # PENDIENTE: scripts/calcular_desv_negocio.py
+
 # --- Sistema ------------------------------------------------------------------------------------------
 # 5xx > 1 %: tolerancia de un servicio sin fallos esperados; el lote se envía en ~2 bloques por
 # horizonte, así que un solo 5xx ya dispara (es lo deseado: el 5xx no es ruido).

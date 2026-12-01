@@ -11,6 +11,8 @@ from typing import Callable
 
 import pandas as pd
 
+from src.reentrenar import DDL_REENTRENAMIENTOS, registrar_reentrenamiento_sf
+
 ESQUEMA = "ECU911.PRODUCCION"
 RAIZ = Path(__file__).resolve().parents[1]
 DDL = {
@@ -19,6 +21,7 @@ DDL = {
     "ALERTAS": "METRICA VARCHAR, UMBRAL FLOAT, VENTANA VARCHAR, SEVERIDAD VARCHAR, QUIEN_RECIBE VARCHAR, "
                "ACCION VARCHAR, LOTE_ID VARCHAR, H NUMBER, FEATURE VARCHAR, VALOR FLOAT, DISPARADA BOOLEAN, "
                "TS TIMESTAMP_NTZ",
+    "REENTRENAMIENTOS": DDL_REENTRENAMIENTOS,
 }
 
 
@@ -88,6 +91,18 @@ class IOMonitoreo:
     def historial_pr_auc(self, h: int) -> pd.DataFrame:
         return self.consultar(f"SELECT LOTE_ID, H, TIPO, METRICA, FEATURE, VALOR FROM {ESQUEMA}.MONITOREO "
                               f"WHERE H = %s AND TIPO = 'desempeno' AND METRICA = 'pr_auc'", (h,))
+
+    def historial_disparo(self, h: int) -> pd.DataFrame:
+        """Para `debe_reentrenar`: desempeño de los lotes madurados + marca de lote procesado (datos/filas)."""
+        return self.consultar(f"SELECT LOTE_ID, H, TIPO, METRICA, FEATURE, VALOR FROM {ESQUEMA}.MONITOREO "
+                              f"WHERE H = %s AND (TIPO = 'desempeno' OR (TIPO = 'datos' AND METRICA = 'filas'))",
+                              (h,))
+
+    def leer_reentrenamientos(self, h: int) -> pd.DataFrame:
+        return self.consultar(f"SELECT * FROM {ESQUEMA}.REENTRENAMIENTOS WHERE H = %s ORDER BY TS", (h,))
+
+    def registrar_reentrenamiento(self, fila: dict) -> None:
+        registrar_reentrenamiento_sf(self._conexion, fila)
 
     # --- escrituras idempotentes ------------------------------------------------------------------
     def _escribir(self, df: pd.DataFrame, tabla: str) -> None:

@@ -17,6 +17,8 @@ import pandas as pd
 
 from monitoreo.alertas import cargar_config, evaluar_alertas
 from monitoreo.deriva import COLUMNAS_METRICAS, metricas_desempeno, metricas_lote, metricas_sistema
+from src.reentrenar import (debe_reentrenar, fila_reentrenamiento, hay_reentrenamiento_abierto,
+                            ultimo_lote_reentrenamiento, umbrales_disparo)
 
 RAIZ = Path(__file__).resolve().parent
 HORIZONTES = (3, 7)
@@ -76,6 +78,28 @@ def monitorear_lote(lote_id: str, *, io, referencias: dict, config: dict, leer_s
     return {"metricas": todas, "alertas": alertas}
 
 
+def evaluar_disparos(lote_id: str, *, io, config: dict) -> dict[int, tuple[bool, str]]:
+    """Por horizonte: ¿lanzar `reentrenamiento`? (desempeño en N lotes madurados o calendario).
+    No relanza si hay uno abierto (último estado `disparado`/`pendiente`); al disparar agrega la fila
+    `disparado` a REENTRENAMIENTOS antes de que Kestra lance el subflow."""
+    r = config["reentrenamiento"]
+    out = {}
+    for h in HORIZONTES:
+        previos = io.leer_reentrenamientos(h)
+        if hay_reentrenamiento_abierto(previos, h):
+            out[h] = (False, "reentrenamiento abierto (pendiente de aprobación o en curso): no se relanza")
+            continue
+        piso_pr, techo_fn = umbrales_disparo(config, h)
+        ok, motivo = debe_reentrenar(io.historial_disparo(h), h, n=r["n_consecutivos"], umbral=piso_pr,
+                                     cada_k=r["cada_k_lotes"], umbral_fn=techo_fn,
+                                     desde_lote=ultimo_lote_reentrenamiento(previos, h))
+        if ok:
+            io.registrar_reentrenamiento(fila_reentrenamiento(h, "disparado", lote_id=lote_id,
+                                                              motivo_disparo=motivo))
+        out[h] = (ok, motivo)
+    return out
+
+
 def _log(nivel: str, mensaje: str) -> None:
     """Línea de log con nivel para Kestra (formato `::{"logs":[...]}::`) y prefijo legible."""
     print("::" + json.dumps({"logs": [{"level": nivel, "message": mensaje}]}, ensure_ascii=False) + "::")
@@ -105,8 +129,14 @@ def main(argv: list[str] | None = None) -> int:
     conteos = loguear_alertas(r["alertas"])
     print(f"Monitoreo {a.lote_id}: {len(r['metricas'])} métricas, {conteos['alertas_total']} alertas "
           f"({conteos['alertas_altas']} altas)")
-    print("::" + json.dumps({"outputs": {"lote_id": a.lote_id, **conteos}}) + "::")
-    # Task 12: aquí se evalúa `debe_reentrenar` con las métricas de desempeño y se lanza `reentrenamiento`.
+    # Disparador de reentrenamiento: kestra/monitoreo.yml lanza `reentrenamiento` (Subflow, sin esperar)
+    # cuando reentrenar_{h} es true. La deriva de datos sola no dispara.
+    disparos = evaluar_disparos(a.lote_id, io=io, config=cargar_config())
+    vars_ = {}
+    for h, (ok, motivo) in disparos.items():
+        _log("WARN" if ok else "INFO", f"Reentrenamiento t+{h}: {'SE LANZA' if ok else 'no'} ({motivo})")
+        vars_.update({f"reentrenar_{h}": ok, f"motivo_{h}": motivo})
+    print("::" + json.dumps({"outputs": {"lote_id": a.lote_id, **conteos, **vars_}}, ensure_ascii=False) + "::")
     return 0
 
 

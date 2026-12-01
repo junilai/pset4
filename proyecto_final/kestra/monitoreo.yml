@@ -10,7 +10,9 @@ description: |
   de alertas). Escribe ECU911.PRODUCCION.MONITOREO y ALERTAS (idempotente) y loguea cada alerta
   disparada: severidad alta -> ERROR, media -> WARN.
   Umbrales: monitoreo/config_alertas.yml. Referencias de entrenamiento: monitoreo/referencia_t{3,7}.parquet.
-  Código: monitoreo/ y src/datos.py se suben como namespace files (kestra-init, deploy_flows.sh).
+  Al final evalúa el disparador de reentrenamiento por horizonte y, si se cumple, lanza el flow
+  `reentrenamiento` (Subflow, sin esperar) con h, motivo y lote_id.
+  Código: monitoreo/, src/datos.py y src/reentrenar.py se suben como namespace files (kestra-init, deploy_flows.sh).
 
 inputs:
   - id: lote_id
@@ -31,6 +33,7 @@ tasks:
         - monitoreo/**
         - src/__init__.py
         - src/datos.py
+        - src/reentrenar.py       # solo `debe_reentrenar` (import ligero: sin sklearn/mlflow)
     beforeCommands:
       - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scipy==1.17.1 pyyaml==6.0.4 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2
     env:
@@ -44,5 +47,35 @@ tasks:
     commands:
       - python -m monitoreo.ejecutar {{ inputs.lote_id }}
 
-  # Task 12 agrega aquí la evaluación de `debe_reentrenar` y el Subflow `reentrenamiento`
-  # (solo si el disparador por desempeño se cumple; la deriva de datos sola no reentrena).
+  # Disparador de reentrenamiento: `monitorear` evalúa `debe_reentrenar` (desempeño en N lotes
+  # madurados consecutivos o calendario cada K lotes; la deriva de datos sola no dispara) y deja
+  # reentrenar_{h} / motivo_{h} en sus outputs. Si hay uno abierto (pendiente de aprobación) no relanza.
+  - id: reentrenar_t3
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.monitorear.vars.reentrenar_3 ?? false }}"
+    then:
+      - id: lanzar_reentrenamiento_t3
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: reentrenamiento
+        inputs:
+          h: 3
+          motivo: "{{ outputs.monitorear.vars.motivo_3 }}"
+          lote_id: "{{ inputs.lote_id }}"
+        wait: false
+        inheritLabels: true
+
+  - id: reentrenar_t7
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.monitorear.vars.reentrenar_7 ?? false }}"
+    then:
+      - id: lanzar_reentrenamiento_t7
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: reentrenamiento
+        inputs:
+          h: 7
+          motivo: "{{ outputs.monitorear.vars.motivo_7 }}"
+          lote_id: "{{ inputs.lote_id }}"
+        wait: false
+        inheritLabels: true

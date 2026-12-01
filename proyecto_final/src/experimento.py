@@ -159,15 +159,23 @@ def configurar_mlflow(uri: str | None = None, experimento: str | None = None) ->
 
 
 def git_commit() -> str:
-    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True,
-                          text=True, check=True).stdout.strip()
+    """Commit de HEAD. En contenedores sin git ni repo (tareas de Kestra) usa GIT_COMMIT o 'desconocido'."""
+    import os
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return os.getenv("GIT_COMMIT", "desconocido")
 
 
 def git_dirty() -> str:
     """'true' si src/ tiene cambios sin commit (git_commit no bastaría para reproducir la lógica).
     No mira notebooks/: sus salidas cambian al ejecutarlos."""
-    salida = subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=RAIZ,
-                            capture_output=True, text=True, check=True).stdout
+    try:
+        salida = subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=RAIZ,
+                                capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return "desconocido"
     return "true" if salida.strip() else "false"
 
 

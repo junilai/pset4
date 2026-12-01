@@ -1,0 +1,48 @@
+{
+  "3": [
+    {
+      "modelo": "HistGradientBoosting",
+      "familia": "boosting",
+      "pr_auc_cv_mean": 0.17844831074841633,
+      "pr_auc_cv_std": 0.0556311892084207,
+      "run_id": "be4cc0808e89485e920ba599c9e98f29"
+    },
+    {
+      "modelo": "MLP",
+      "familia": "red_neuronal",
+      "pr_auc_cv_mean": 0.167116576530641,
+      "pr_auc_cv_std": 0.05144837784354963,
+      "run_id": "6cd87b63ac6c4bdcbd53a4429d95be93"
+    },
+    {
+      "modelo": "LogisticRegression",
+      "familia": "lineal",
+      "pr_auc_cv_mean": 0.1619751702099701,
+      "pr_auc_cv_std": 0.034437748669851706,
+      "run_id": "a2481c1c3e8d4ae9a5db0ed966b3acfd"
+    }
+  ],
+  "7": [
+    {
+      "modelo": "HistGradientBoosting",
+      "familia": "boosting",
+      "pr_auc_cv_mean": 0.1781038524450623,
+      "pr_auc_cv_std": 0.0540983940260959,
+      "run_id": "120cb344e44d478a8fa4acc3258d037d"
+    },
+    {
+      "modelo": "MLP",
+      "familia": "red_neuronal",
+      "pr_auc_cv_mean": 0.17412078058026256,
+      "pr_auc_cv_std": 0.05689693228254917,
+      "run_id": "1cd69c1ecd074ab2bc0aa566782a7a15"
+    },
+    {
+      "modelo": "LogisticRegression",
+      "familia": "lineal",
+      "pr_auc_cv_mean": 0.16322646092249357,
+      "pr_auc_cv_std": 0.038185768865943576,
+      "run_id": "f19e78cb64c3461b8771e10a2a2730e6"
+    }
+  ]
+}

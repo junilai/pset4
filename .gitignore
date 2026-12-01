@@ -15,3 +15,8 @@ mlartifacts/
 
 # Sistema
 .DS_Store
+
+# Proyecto final
+proyecto_final/.env
+proyecto_final/data/
+proyecto_final/.venv/

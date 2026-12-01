@@ -11,7 +11,9 @@ seed-paths: ["seeds"]
 vars:
   # Meses con volumen anómalo detectados durante el perfilado de calidad.
   # No se borran: se marcan para que la etapa de ML decida si excluirlos.
-  periodos_anomalos: ["2024-01"]
+  # 2026-10 (agregado en la ingesta del proyecto final): ~14.6k emergencias/dia frente a ~9k
+  # de los meses vecinos (+60%, desviacion > 20%); el archivo es completo (454,099 incidentes unicos).
+  periodos_anomalos: ["2024-01", "2026-10"]
 
 models:
   ecu911:

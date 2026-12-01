@@ -1,0 +1,18 @@
+# Dependencias para CI: lo que necesitan src/, api/ y los tests, sin torch ni timesfm
+# (los tests que los requieren se omiten solos con importorskip). Pines iguales a requirements.txt.
+pandas==3.1.1
+numpy==2.4.6
+pyarrow==26.0.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+mlflow==3.18.0
+snowflake-connector-python==5.2.0
+python-dotenv==1.2.4
+matplotlib==3.11.2
+scipy==1.17.1
+requests==2.34.2
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+pydantic==2.14.4
+pytest==9.2.0

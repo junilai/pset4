@@ -63,8 +63,8 @@ y cambiar las contraseñas de ejemplo. **`.env` nunca se sube a Git.**
 
 ### 2. Levantar la infraestructura
 ```powershell
-docker compose up -d
-docker compose ps -a          # kestra, postgres, spark-* activos; dbt y kestra-init "Exited (0)"
+docker compose --profile ingesta up -d
+docker compose --profile ingesta ps -a   # kestra, postgres, spark-* activos; dbt y kestra-init "Exited (0)"
 docker compose logs kestra-init   # "Todos los flows desplegados."
 ```
 - Kestra: http://localhost:8080 (usuario/contraseña de `.env`)
@@ -77,7 +77,8 @@ arquitectura del equipo: ARM64 en Mac Apple Silicon y AMD64 en Intel/AMD, incluy
 Windows con Docker Desktop. No hay que forzar `platform` ni descargar una imagen AMD64
 en un Mac ARM. La primera construcción requiere Internet y tarda más que los siguientes arranques.
 
-> Si se edita `.env`, volver a correr `docker compose up -d` (Docker solo lee `.env` al crear el contenedor).
+> Si se edita `.env`, volver a correr `docker compose --profile ingesta up -d` (Docker solo lee `.env` al crear el contenedor).
+> Para arrancar también MLflow y la API, usar `--profile ml`; para todo, `--profile todo`. Sin perfil no arranca ningún servicio.
 
 ### Atajo: todo con un clic
 Flows → `ecu911.run_all` → **Execute** (defaults: `desde = 2021-07`, `hasta` vacío = mes anterior, `setup = true`).
@@ -118,7 +119,7 @@ FROM ECU911.BRONZE.EMERGENCIAS_RAW GROUP BY 1 ORDER BY 1;
   docker compose run --rm dbt debug      # prueba la conexión
   docker compose run --rm dbt build      # seeds + SILVER + GOLD + tests: PASS=39 (~45 s)
   ```
-- Si se edita algo en `dbt/`, re-subirlo a Kestra con `docker compose up -d kestra-init`.
+- Si se edita algo en `dbt/`, re-subirlo a Kestra con `docker compose --profile ingesta up -d kestra-init`.
 - Demo de un test que falla (sin tocar código): `docker compose run --rm dbt build --vars "{periodos_anomalos: []}"`
   → falla `silver_volumen_mensual_estable` (2024-01) y se saltan los modelos Gold. Luego restaurar con `dbt build` normal.
 
@@ -157,6 +158,6 @@ los resultados verificados y las limitaciones.
 
 ## Apagar
 ```powershell
-docker compose stop      # conserva todo (flows, historial de Kestra); los datos viven en Snowflake
-docker compose down -v   # borra también los volúmenes (historial de Kestra); Snowflake no se toca
+docker compose --profile todo stop      # conserva todo (flows, historial de Kestra); los datos viven en Snowflake
+docker compose --profile todo down -v    # borra también los volúmenes (historial de Kestra); Snowflake no se toca
 ```

@@ -15,7 +15,7 @@ OBT (Snowflake, PSet 2) → snapshot parquet → EDA → Features → Pipeline �
 
 ```
 pset_3/
-├── docker-compose.yml          # pipeline del PSet 2 + MLflow (perfil "mlflow")
+├── docker-compose.yml          # pipeline del PSet 2 (perfil "ingesta") + MLflow/API (perfil "ml")
 ├── docker/mlflow/Dockerfile    # servidor MLflow 3.18 + psycopg2
 ├── .env.example                # plantilla de variables (copiar a .env; .env nunca va a Git)
 ├── requirements.txt            # Python 3.11, versiones fijadas
@@ -65,7 +65,7 @@ Completa `SNOWFLAKE_ADMIN_USER` (el **login_name**: `SHOW USERS;` en Snowflake),
 ## 2. Cargar los datos en Snowflake (pipeline del PSet 2, una sola vez)
 
 ```bash
-docker compose up -d                # Kestra, Postgres, Spark, dbt
+docker compose --profile ingesta up -d    # Kestra, Postgres, Spark, dbt (o --profile todo para todo)
 ```
 
 Kestra (http://localhost:8080) → Flows → `ecu911.run_all` → **Execute** con `desde = 2021-07`,
@@ -77,7 +77,7 @@ SELECT COUNT(*), COUNT(DISTINCT COD_CANTON, FECHA), MAX(FECHA) FROM ECU911.OBT.O
 ```
 
 Detalle del pipeline: [`docs/pipeline_pset2.md`](docs/pipeline_pset2.md). Al terminar, el pipeline se puede apagar:
-`docker compose stop kestra postgres spark-master spark-worker`.
+`docker compose --profile ingesta stop kestra postgres spark-master spark-worker`.
 
 ## 3. Entorno de Python y snapshot de los datos
 

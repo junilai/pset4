@@ -85,3 +85,12 @@ def test_cargar_obt_sin_snapshot_falla_claro(monkeypatch, tmp_path):
 def test_periodo_anomalo_no_es_feature():
     # la marca de 2024-01 se puso a posteriori en el PSet 2: no existe al momento de predecir
     assert "es_periodo_anomalo" not in FEATURES_NUM + FEATURES_CAT
+
+
+def test_construir_tabla_modelado_puede_conservar_filas_sin_target():
+    obt = obt_sintetica(n_cantones=2, n_dias=120)
+    estricta = construir_tabla_modelado(obt, 3)
+    laxa = construir_tabla_modelado(obt, 3, exigir_target=False)
+    assert laxa["n_obj"].isna().sum() == 3 * 2          # últimos 3 días de cada cantón
+    assert len(laxa) == len(estricta) + 3 * 2
+    assert laxa.drop(columns=[]).dropna(subset=["n_obj"]).shape == estricta.shape

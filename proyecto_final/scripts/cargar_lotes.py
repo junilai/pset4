@@ -23,6 +23,7 @@ from src.datos import COLUMNAS_X, HORIZONTES, cargar_snapshot, construir_tabla_m
 from src.lotes import DESDE_LOTE_DERIVA, FACTOR_DERIVA, asignar_lotes, inducir_deriva  # noqa: E402
 
 INICIO_PRODUCCION = pd.Timestamp("2026-03-01")
+RUTA_HISTORIA = RAIZ / "data" / "obt_snapshot.parquet"
 ESQUEMA = "ECU911.PRODUCCION"
 COLS_LOTES = ["lote_id", "h", "alterado", "cod_canton", "fecha", "fecha_obj"] + [
     c for c in COLUMNAS_X if c != "cod_canton"]
@@ -32,9 +33,13 @@ COLS_TARGET = ["lote_id", "h", "cod_canton", "fecha", "fecha_obj", "n_obj"]
 def construir(origen: Path) -> tuple[pd.DataFrame, dict]:
     """Tabla de producción de todos los horizontes con lotes y deriva aplicada."""
     obt = cargar_snapshot(origen)
+    historia = cargar_snapshot(RUTA_HISTORIA)  # pre-marzo: `prom_4_mismo_dia` necesita 28 días previos
+    obt = pd.concat([historia[historia["fecha"] < INICIO_PRODUCCION], obt], ignore_index=True)
     partes = []
     for h in HORIZONTES:
-        t = construir_tabla_modelado(obt, h)
+        # Se conservan las filas sin target (t+h > último día publicado): reciben predicción pero
+        # no entran a LOTES_TARGET (spec 5.2).
+        t = construir_tabla_modelado(obt, h, exigir_target=False)
         partes.append(t[t["fecha"] >= INICIO_PRODUCCION].assign(h=h))
     tabla = asignar_lotes(pd.concat(partes, ignore_index=True))
     return inducir_deriva(tabla, DESDE_LOTE_DERIVA, FACTOR_DERIVA)
@@ -96,6 +101,8 @@ def subir(tabla: pd.DataFrame) -> None:
         _asegurar_esquema(con)
         for nombre, cols in (("LOTES", COLS_LOTES), ("LOTES_TARGET", COLS_TARGET)):
             df = tabla[cols].copy()
+            if nombre == "LOTES_TARGET":
+                df = df.dropna(subset=["n_obj"])  # sin target publicado: sin fila
             df.columns = [c.upper() for c in df.columns]
             if nombre == "LOTES":
                 df = df.drop(columns=["N_OBJ"], errors="ignore")  # el target va solo en LOTES_TARGET
@@ -110,11 +117,13 @@ def subir(tabla: pd.DataFrame) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--origen", type=Path, default=RAIZ / "data" / "obt_produccion.parquet")
+    ap.add_argument("--origen", type=Path, default=None)
     ap.add_argument("--dry-run", action="store_true",
-                    help="usa el hold-out de data/obt_snapshot.parquet y solo imprime conteos")
+                    help="solo imprime conteos, sin subir (sin --origen usa el hold-out de obt_snapshot.parquet)")
     a = ap.parse_args()
-    origen = RAIZ / "data" / "obt_snapshot.parquet" if a.dry_run else a.origen
+    a.origen_explicito = a.origen is not None
+    a.origen = a.origen or RAIZ / "data" / "obt_produccion.parquet"
+    origen = a.origen if a.origen_explicito else (RAIZ / "data" / "obt_snapshot.parquet" if a.dry_run else a.origen)
     tabla, desc = construir(origen)
     resumen(tabla, desc)
     if not a.dry_run:

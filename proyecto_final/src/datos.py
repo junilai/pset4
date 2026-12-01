@@ -133,10 +133,12 @@ def metadatos_dataset(ruta: Path = RUTA_SNAPSHOT) -> dict:
 # ---------------------------------------------------------------------------
 # Tabla de modelado
 # ---------------------------------------------------------------------------
-def construir_tabla_modelado(obt: pd.DataFrame, h: int) -> pd.DataFrame:
+def construir_tabla_modelado(obt: pd.DataFrame, h: int, exigir_target: bool = True) -> pd.DataFrame:
     """Una fila por cantón y día de ejecución t, con features al cierre de t
     y el volumen objetivo `n_obj` en t+h. El P90 y el target binario NO se
-    calculan aquí: dependen de las fechas de entrenamiento (ver src.validacion)."""
+    calculan aquí: dependen de las fechas de entrenamiento (ver src.validacion).
+    Con `exigir_target=False` se conservan las filas sin `n_obj` (t+h aún no publicado), p. ej.
+    para predecir en producción."""
     if h not in HORIZONTES:
         raise ValueError(f"h debe ser uno de {HORIZONTES}")
     df = obt.sort_values(["cod_canton", "fecha"]).reset_index(drop=True).copy()
@@ -159,7 +161,8 @@ def construir_tabla_modelado(obt: pd.DataFrame, h: int) -> pd.DataFrame:
     for c in ["es_feriado_obj", "es_feriado"]:
         df[c] = df[c].astype("float").astype("int8")
 
-    df = df.dropna(subset=FEATURES_NUM + FEATURES_CAT + ["n_obj"]).reset_index(drop=True)
+    exigidas = FEATURES_NUM + FEATURES_CAT + (["n_obj"] if exigir_target else [])
+    df = df.dropna(subset=exigidas).reset_index(drop=True)
     cols = ["cod_canton", "canton", "provincia", "fecha", "fecha_obj", "dia_semana", "n_obj"]
     resto = [c for c in COLUMNAS_X if c not in cols]
     return df[cols + resto]

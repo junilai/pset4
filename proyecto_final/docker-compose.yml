@@ -38,6 +38,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    profiles: [ingesta, todo]
+    mem_limit: 256m
     networks: [pset2]
 
   # ---------------------------------------------------------------------------
@@ -95,6 +97,8 @@ services:
         condition: service_healthy
       dbt:
         condition: service_completed_successfully
+    profiles: [ingesta, todo]
+    mem_limit: 1536m
     networks: [pset2]
 
   # ---------------------------------------------------------------------------
@@ -114,6 +118,8 @@ services:
       - ./spark/jobs:/spark/jobs:ro
     depends_on:
       - kestra
+    profiles: [ingesta, todo]
+    mem_limit: 128m
     networks: [pset2]
 
   # ---------------------------------------------------------------------------
@@ -140,6 +146,8 @@ services:
       SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE}
     volumes:
       - ./dbt:/usr/app/dbt
+    profiles: [ingesta, todo]
+    mem_limit: 512m
     networks: [pset2]
 
   # ---------------------------------------------------------------------------
@@ -163,6 +171,8 @@ services:
       - "8090:8080"                   # UI del master (8080 ya lo usa Kestra)
     volumes:
       - ./spark/jobs:/opt/spark-jobs:ro
+    profiles: [ingesta, todo]
+    mem_limit: 512m
     networks: [pset2]
 
   spark-worker:
@@ -179,17 +189,18 @@ services:
       - ./spark/jobs:/opt/spark-jobs:ro
     depends_on:
       - spark-master
+    profiles: [ingesta, todo]
+    mem_limit: 1g
     networks: [pset2]
 
   # ===========================================================================
-  # PSet 3 - MLflow (perfil "mlflow"): solo arranca con
-  #   docker compose --profile mlflow up -d mlflow
+  # PSet 3 - MLflow (perfil "ml"): solo arranca con
+  #   docker compose --profile ml up -d mlflow
   # Backend store: Postgres propio. Artifact store: volumen servido por MLflow
   # (--serve-artifacts), así el cliente en el host sube artefactos por HTTP.
   # ===========================================================================
   mlflow-db:
     image: postgres:16
-    profiles: [mlflow]
     restart: unless-stopped
     environment:
       POSTGRES_DB: mlflow
@@ -202,6 +213,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    profiles: [ml, todo]
+    mem_limit: 256m
     networks: [pset2]
 
   mlflow:
@@ -209,7 +222,6 @@ services:
     build:
       context: ./docker/mlflow
     pull_policy: build
-    profiles: [mlflow]
     restart: unless-stopped
     environment:
       # Los "jobs" de MLflow 3 (huey) usan ~2 GB y no se necesitan: con 8 GB de RAM
@@ -223,11 +235,52 @@ services:
       --serve-artifacts
       --workers 2
       --allowed-hosts "localhost:*,127.0.0.1:*,mlflow:*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
     ports:
       - "5001:5000"               # 5000 lo usa AirPlay en macOS
     volumes:
       - mlflow-artifacts:/mlartifacts
     depends_on:
       mlflow-db:
+        condition: service_healthy
+    profiles: [ml, todo]
+    mem_limit: 768m
+    networks: [pset2]
+
+  # ===========================================================================
+  # API de predicción (perfil "ml"): carga los modelos champion desde MLflow por
+  # HTTP (--serve-artifacts) y registra predicciones en Snowflake (o en archivo).
+  # Contexto de build = proyecto_final/.
+  # ===========================================================================
+  api:
+    image: ghcr.io/junilai/pset4-api:${API_TAG:-local}
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    profiles: [ml, todo]
+    restart: unless-stopped
+    mem_limit: 768m
+    ports:
+      - "8000:8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      REGISTRO: ${REGISTRO:-snowflake}
+      MODO_RESPALDO: ${MODO_RESPALDO:-0}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
+      SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
+      SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD:-}
+      SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE:-}
+      SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE:-}
+      SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE:-ECU911}
+    volumes:
+      - ./api/logs:/app/api/logs
+    depends_on:
+      mlflow:
         condition: service_healthy
     networks: [pset2]

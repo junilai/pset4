@@ -153,7 +153,7 @@ def configurar_mlflow(uri: str | None = None, experimento: str | None = None) ->
         ok = False
     if not ok:
         raise RuntimeError(f"El servidor de MLflow no responde en {uri}. "
-                           "Levántalo con: docker compose --profile mlflow up -d mlflow")
+                           "Levántalo con: docker compose --profile ml up -d mlflow")
     mlflow.set_tracking_uri(uri)
     return mlflow.set_experiment(experimento).experiment_id
 

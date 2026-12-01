@@ -96,7 +96,7 @@ Snapshot usado en la entrega: corte `2026-08-31`, SHA-256 `ff042a2e8d3bbef0555c5
 ## 4. Levantar MLflow
 
 ```bash
-docker compose --profile mlflow up -d mlflow      # solo MLflow + su Postgres (~600 MB)
+docker compose --profile ml up -d mlflow      # solo MLflow + su Postgres (~600 MB)
 curl localhost:5001/health                          # OK
 ```
 

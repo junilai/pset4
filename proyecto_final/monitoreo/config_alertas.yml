@@ -46,8 +46,10 @@ concepto:
 # `disparado` o `pendiente` en ECU911.PRODUCCION.REENTRENAMIENTOS) no se vuelve a disparar.
 #
 # `negocio`: media y desviación entre pliegues de la tasa de FN en los OOF del champion (oof.parquet de
-# su corrida de tuning). PENDIENTE: los null se llenan con `python scripts/calcular_desv_negocio.py`
-# (necesita MLflow). Mientras sean null, el disparador y la regla de promoción fallan con un error claro.
+# su corrida de tuning), calculadas con `python scripts/calcular_desv_negocio.py` (necesita MLflow).
+# Si fueran null, el disparador y la regla de promoción fallan con un error claro.
+# Con el umbral de producción el champion deja escapar ~82-85 % de los positivos en la CV, así que
+# media + 2 desv queda en ~1.0: en la práctica el disparador por desempeño lo activa el piso de PR-AUC.
 reentrenamiento:
   n_consecutivos: 2
   cada_k_lotes: 8
@@ -55,8 +57,8 @@ reentrenamiento:
   peso_recientes: 3.0     # sample_weight de los lotes de producción más recientes (el resto pesa 1)
   n_recientes: 8          # cuántos lotes recientes llevan ese peso (~2 meses)
   negocio:
-    3: {tasa_fn_media: null, tasa_fn_desv: null}   # PENDIENTE: scripts/calcular_desv_negocio.py
-    7: {tasa_fn_media: null, tasa_fn_desv: null}   # PENDIENTE: scripts/calcular_desv_negocio.py
+    3: {tasa_fn_media: 0.82069, tasa_fn_desv: 0.09367}   # calculado con scripts/calcular_desv_negocio.py
+    7: {tasa_fn_media: 0.84839, tasa_fn_desv: 0.07424}   # calculado con scripts/calcular_desv_negocio.py
 
 # --- Sistema ------------------------------------------------------------------------------------------
 # 5xx > 1 %: tolerancia de un servicio sin fallos esperados; el lote se envía en ~2 bloques por

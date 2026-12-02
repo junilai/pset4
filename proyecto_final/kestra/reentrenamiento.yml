@@ -27,6 +27,13 @@ description: |
   Memoria: el entrenamiento (OBT ~400 mil filas x 37 columnas + HistGradientBoosting) cabe en ~1.5 GB;
   el contenedor se limita a 3 GB. En la Mac de 8 GB correr con los perfiles de Spark/dbt abajo.
 
+# Un reentrenamiento a la vez; el otro espera en cola. El disparador por calendario se cumple en el
+# mismo lote para t+3 y t+7, y dos entrenamientos juntos (~1.5 GB cada uno) no caben en los ~5 GB de
+# Docker de la Mac de 8 GB junto al resto del stack.
+concurrency:
+  limit: 1
+  behavior: QUEUE
+
 inputs:
   - id: h
     type: INT

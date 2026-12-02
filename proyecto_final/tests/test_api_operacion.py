@@ -257,6 +257,9 @@ def test_snowflake_usa_sql_multifila_reescribible():
     capturado = {}
 
     class Cursor:
+        def execute(self, sql):
+            pass
+
         def executemany(self, sql, filas):
             capturado["sql"], capturado["filas"] = sql, filas
 
@@ -273,6 +276,38 @@ def test_snowflake_usa_sql_multifila_reescribible():
     assert extract_values_clause(sql) is not None
     assert sql.count("%s") == len(COLUMNAS) and "PARSE_JSON(column5)" in sql
     assert len(capturado["filas"][0]) == len(COLUMNAS) and capturado["cerrada"]
+
+
+def test_snowflake_crea_la_tabla_una_sola_vez_antes_de_insertar():
+    from api.registro import COLUMNAS
+
+    sentencias = []
+
+    class Cursor:
+        def execute(self, sql):
+            sentencias.append(sql)
+
+        def executemany(self, sql, filas):
+            sentencias.append(sql)
+
+    class Conexion:
+        def cursor(self):
+            return Cursor()
+
+        def close(self):
+            pass
+
+    reg = RegistroSnowflake(lambda: Conexion(), RegistroMemoria())
+    fila = {c: None for c in COLUMNAS}
+    reg.guardar([fila])
+    reg.guardar([fila])
+    ddl = [s for s in sentencias if s.startswith("CREATE TABLE")]
+    assert len(ddl) == 1 and sentencias[0] == ddl[0]
+    assert "IF NOT EXISTS ECU911.PRODUCCION.PREDICCIONES" in ddl[0]
+    for c in COLUMNAS:
+        assert c.upper() in ddl[0]
+    assert "ENTRADAS VARIANT" in ddl[0] and "TS TIMESTAMP_TZ" in ddl[0]
+    assert sum(s.startswith("INSERT") for s in sentencias) == 2
 
 
 def test_salud_no_consulta_la_fuente_tras_cargar(p90):

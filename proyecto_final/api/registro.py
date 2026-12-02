@@ -17,6 +17,13 @@ RUTA_SISTEMA = RAIZ_API / "logs" / "solicitudes.jsonl"
 TABLA = "ECU911.PRODUCCION.PREDICCIONES"
 COLUMNAS = ["id_prediccion", "ts", "lote_id", "horizonte", "entradas", "probabilidad", "decision",
             "respaldo", "nombre_modelo", "version_modelo", "run_id", "latencia_ms", "status"]
+# Idempotente: la API crea la tabla en su primer registro si aún no existe (mismos tipos que la tabla
+# usada en la simulación). El esquema ECU911.PRODUCCION lo crea scripts/cargar_lotes.py.
+DDL = (f"CREATE TABLE IF NOT EXISTS {TABLA} ("
+       "ID_PREDICCION VARCHAR, TS TIMESTAMP_TZ, LOTE_ID VARCHAR, HORIZONTE NUMBER(2,0), "
+       "ENTRADAS VARIANT, PROBABILIDAD FLOAT, DECISION VARCHAR, RESPALDO BOOLEAN, "
+       "NOMBRE_MODELO VARCHAR, VERSION_MODELO VARCHAR, RUN_ID VARCHAR, LATENCIA_MS FLOAT, "
+       "STATUS NUMBER(4,0))")
 
 _lock = threading.Lock()
 
@@ -57,11 +64,15 @@ class RegistroSnowflake:
                  respaldo: Registro | None = None):
         self._conexion = conexion
         self._respaldo = respaldo or RegistroArchivo()
+        self._tabla_lista = False
 
     def guardar(self, filas: list[dict]) -> None:
         try:
             con = self._conexion()
             try:
+                if not self._tabla_lista:
+                    con.cursor().execute(DDL)
+                    self._tabla_lista = True
                 cols = ", ".join(c.upper() for c in COLUMNAS)
                 # executemany reescribe a multi-fila solo si hay una cláusula VALUES (...);
                 # VALUES no admite PARSE_JSON, por eso se aplica en el SELECT.

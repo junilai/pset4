@@ -1,11 +1,42 @@
 from datetime import date
-from types import SimpleNamespace
+from pathlib import Path
+
+import mlflow.sklearn
+import numpy as np
+import pandas as pd
+import pytest
 
 from api.inferencia import puntuar
 from monitoreo.alertas import evaluar
 from monitoreo.deriva import psi
+from src.datos import COLUMNAS_X
 from src.reentrenar import gate
 from src.simulacion import plan_replay
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(scope="module")
+def modelo_y_muestra():
+    modelo = mlflow.sklearn.load_model(str(FIXTURES / "modelo"))
+    filas = pd.read_csv(FIXTURES / "muestra.csv", dtype={"cod_canton": str})
+    return modelo, filas
+
+
+def test_modelo_prioriza_picos_en_el_decimo_superior(modelo_y_muestra):
+    modelo, filas = modelo_y_muestra
+    probabilidades = modelo.predict_proba(filas[COLUMNAS_X])[:, 1]
+    prioridad = np.argsort(-probabilidades, kind="stable")[:len(filas) // 10]
+    assert filas.target.iloc[prioridad].mean() >= 2 * filas.target.mean()
+
+
+def test_consulta_individual_coincide_con_el_mismo_canton_en_lote(modelo_y_muestra):
+    modelo, filas = modelo_y_muestra
+    # La consulta del cantón no cambia por incluir otros cantones o reordenarlos.
+    lote = filas.iloc[:31][COLUMNAS_X]
+    primera = modelo.predict_proba(lote.iloc[[0]])[0, 1]
+    invertido = modelo.predict_proba(lote.iloc[::-1])[-1, 1]
+    assert primera == pytest.approx(invertido, abs=1e-12)
 
 
 def test_regla_operativa_respeta_p90_del_canton_y_empate():

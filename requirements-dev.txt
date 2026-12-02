@@ -6,4 +6,4 @@ matplotlib==3.11.2
 seaborn==0.13.2
 optuna==5.1.0
 reportlab==4.2.5
-pillow==12.2.0
+pillow==13.0.0

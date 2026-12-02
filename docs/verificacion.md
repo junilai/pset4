@@ -20,3 +20,5 @@ Referencias de implementación de los laboratorios: Semana 12 (FastAPI, contrato
 El protocolo de 1e-6 compara el PR-AUC de la fixture con su run. Los informes separan el resultado de PSet 3, la réplica de PSet 4 y L09. Los 4xx y 5xx se miden sobre solicitudes observadas y se reportan vacíos en períodos sin tráfico HTTP. La latencia histórica por fila es amortizada en ejecución batch.
 
 El replay de Docker y Kestra también produjo 39.872 predicciones etiquetadas, registró dos alertas en L09 y rechazó su versión candidata 2. El alias quedó en versión 1 del registro de Docker (run `caba3ffa94824053a81e9b68dfeef941`). Los números de versión de ese registro son independientes del registro local de SQLite que generó los CSV.
+
+Construcción de imagen y pytest verificados en [GitHub Actions para juandi](https://github.com/junilai/pset4/actions/runs/46774676239/job/143096942085). La revisión de dependencias en la imagen API probó pip 26.3 y Pillow 13.0.0 con `pip-audit`. La base consultada no devolvió avisos conocidos para los paquetes Python de esa comprobación. Este alcance no cubre el sistema anfitrión ni servicios externos.

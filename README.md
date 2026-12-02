@@ -12,6 +12,7 @@ Desde la raíz de `proyecto_final/`, con Docker Desktop activo y Python 3.12:
 
 ```powershell
 python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip==26.3
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m src.configurar
 docker compose config --quiet
@@ -74,6 +75,8 @@ node --check web/app.js
 ```
 
 La fixture de 2.048 filas del holdout y el pipeline exportado con `mlflow.sklearn.save_model` reproducen su PR-AUC registrado con tolerancia absoluta de 1e-6. Pruebas de API, permisos, revocación, protección CSRF, límite de intentos, etiquetas t+3 y decisión de negocio. `scripts/verify_local.py` comprueba cambio de versión y rollback en un registro de replay. `scripts/verificar_web.py` usa Playwright en Edge para la validación de navegador.
+
+En Windows, una política de ejecución puede bloquear DLL de wheels de PyArrow o Pillow. Ejecuta la suite completa y la generación de notebooks en Linux, WSL o el runner de CI con las mismas dependencias si ocurre.
 
 En GitHub, `proyecto_final/` debe ser la raíz del repositorio para que Actions reconozca `.github/workflows`. El workflow CI se activa en push y PR, instala dependencias, construye la API y ejecuta pytest. El workflow CD publica únicamente tras un push de `main` con CI en verde. Configura branch protection en GitHub para exigir CI en merges. Para usar GHCR, configura `API_IMAGE=ghcr.io/<dueño>/<repositorio>-api:<sha_del_commit>` y `API_PULL_POLICY=always`. El despliegue de código y la autorización de modelo son actos separados.
 

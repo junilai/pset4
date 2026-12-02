@@ -6,7 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && groupadd --gid 10001 ecu911 && useradd --uid 10001 --gid 10001 --no-create-home ecu911 \
     && install -d -o 10001 -g 10001 /app/runtime
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --upgrade pip==26.3 \
+    && python -m pip install --no-cache-dir -r requirements.txt
 COPY api ./api
 COPY src ./src
 COPY monitoreo ./monitoreo

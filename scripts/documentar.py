@@ -250,13 +250,16 @@ def memo(lotes,b,grupos,r):
         ["Solicitud válida",f"Cantón {evid['ejemplo_solicitud']['cod_canton']}, fecha {evid['ejemplo_solicitud']['fecha']}. HTTP 200, "
          f"probabilidad {dec(apa['probabilidad'],5)}, decisión {apa['decision']}, versión {apa['version_modelo']}."],
         ["Solicitud inválida","HTTP 422 al enviar una categoría de región desconocida. Se indica el campo responsable."],
-        ["Rastreo","ID único → versión → run_id → SHA-256 del snapshot → OBT → tablas Gold."],
+        ["Rastreo","El ID vincula la versión y el run_id con el SHA-256 del snapshot, la OBT y las tablas Gold."],
         ["Respaldo","Regla estacional identificada explícitamente, probabilidad nula y revisión manual si falta cobertura."]],
         [132,352]), Spacer(1,10),
       h("Controles aplicados"),
       p("Contraseñas verificadas con scrypt y sal individual. Cookies HttpOnly y SameSite Strict, sesiones revocables, validación de origen y CSRF, límite de intentos, separación de roles y tokens internos. La API corre como usuario sin privilegios. Los puertos administrativos se atan al equipo local."),
       h("Integración continua"),
-      p("CI construye la API y ejecuta pytest ante push o pull request. CD publica el SHA aprobado de main en GHCR. La prueba autónoma usa el modelo exportado y no requiere Snowflake. La captura de GitHub Actions y la imagen publicada requieren el repositorio de entrega y un merge habilitado.")
+      p("CI construye la API y ejecuta pytest ante push o pull request. CD publica el SHA aprobado de main en GHCR. La prueba autónoma utiliza el modelo exportado. La rama juandi publica una imagen de revisión identificada por su SHA."),
+      *([imagen(OUT/"evidencia/ci_github.png",435),
+         texto("Construcción de imagen y pytest en GitHub Actions, revisión juandi (commit 70a461b).", "small")]
+        if (OUT/"evidencia/ci_github.png").is_file() else [])
     ])
     page("Versiones, reentrenamiento y rollback",[
       p("El nuevo modelo reutiliza la preparación y los hiperparámetros del champion. Se ajusta en 730 días anteriores al lote, solo con etiquetas maduras, y calibra el umbral en dos pliegues purgados. La comparación excluye cualquier fecha usada en entrenamiento."),
@@ -267,15 +270,16 @@ def memo(lotes,b,grupos,r):
              ["PR-AUC",dec(r["comparacion_champion"]["pr_auc"]),dec(r["comparacion_challenger"]["pr_auc"])]],[224,130,130]),
       Spacer(1,10),
       p(f"Run de reentrenamiento {r['run_id']}. Quedó {r['estado']}. Mejoró precisión y redujo avisos equivocados, con 150 omisiones adicionales frente al champion. El diferencial de omisiones fue {pct(r['regla']['mejora_fn'])}, por debajo del margen {pct(r['regla']['margen_pareado'])}."),
-      p(f"El registro local aislado verificó /modelo con secuencia {evid['antes']['version']} → {evid['version_temporal']['version']} → "
-        f"{evid['rollback']['version']}, sin construir otra imagen. Fue un ensayo reversible de alias. La promoción normal exige evidencia y aprobación humana en Kestra.")
+      p(f"El registro local aislado verificó /modelo al pasar de la versión {evid['antes']['version']} a la "
+        f"{evid['version_temporal']['version']} y regresar a la {evid['rollback']['version']}, sin construir otra imagen. "
+        "La promoción normal exige evidencia y aprobación humana en Kestra.")
     ])
     page("Monitoreo de nueve lotes",[
       imagen(OUT/"deriva_operativa.png",460),
       p("Ocho ventanas de 20 días y una ventana de 18 días. El lote L09 invierte dentro de cada cantón las series de promedio de cuatro semanas, lag de siete días y media de siete días, multiplica esos valores por 1,30 y recalcula la tendencia. Las etiquetas y la regla de comparación se conservan."),
       tabla([["Señal y ventana","Nivel y receptor","Acción"],
         ["PSI > 0,25 de una señal crítica en un lote","Alta / Datos","Revisar distribución y fuente. KS o chi cuadrado respaldan el diagnóstico."],
-        ["Precisión < 20%, PR-AUC < 0,13141 o más omisiones que la regla en un lote maduro (≥30 positivos)","Alta / Operaciones","Investigar y revisar subgrupos. Dos lotes con deterioro habilitan reentrenamiento."],
+        ["Precisión < 20%, PR-AUC < 0,13141 o más omisiones que la regla en un lote maduro con 30 positivos o más","Alta / Operaciones","Investigar y revisar subgrupos. Dos lotes con deterioro habilitan reentrenamiento."],
         ["Faltantes o categorías nuevas > 2% en un lote","Alta / Datos","Revisar contrato y cobertura de la fuente."],
         ["p95 > 300 ms o 5xx > 1% en la ventana","Alta / Plataforma","Comprobar errores de servicio y disponibilidad del respaldo."]],
         [200,105,179]), Spacer(1,5),
@@ -315,7 +319,7 @@ def memo(lotes,b,grupos,r):
         [96,104,284]), Spacer(1,10),
       h("Límites de la evidencia"),
       p("La reconstrucción usó la OBT local y un registro independiente. El archivo tiene distinto hash del snapshot del equipo. Los indicadores son retrospectivos y no miden tiempos de atención ni refuerzo ejecutado. La latencia batch por fila amortiza el costo del bloque. Las tasas HTTP quedan sin valor cuando no hubo tráfico para esa fecha."),
-      p("Quedan pendientes una ejecución Snowflake con credenciales autorizadas, la verificación de continuidad con el registro original y la imagen de GHCR publicada. Para pasar a piloto, consensuar el presupuesto de falsos positivos, validar el feed diario y medir el tiempo de respuesta por región."),
+      p("Quedan pendientes una ejecución Snowflake con credenciales autorizadas y la verificación con el registro original. El despliegue de producción requiere integrar a main con CI en verde. Para pasar a piloto, conviene acordar el presupuesto de falsos positivos, validar el feed diario y medir el tiempo de respuesta por región."),
       h("Demostración y anexos"),
     ]
     if (OUT/"evidencia/demo_local.mp4").is_file():

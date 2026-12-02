@@ -54,3 +54,8 @@ mlartifacts/
 /docs/PSet3_memo_*.log
 /docs/PSet3_memo_*.out
 api/logs/
+
+# PSet 4: los memos y el pitch del historial sí se versionan (anula PSet1_memo_*.pdf de arriba)
+!/docs/historial/*.pdf
+# Fuentes LaTeX del memo y la presentación del PSet 4: locales, como el .tex del PSet 3
+/docs/fuentes_latex/

@@ -135,3 +135,25 @@ def test_asegurar_tablas_crea_evaluacion_antes_del_primer_lote_maduro():
     IOMonitoreo(conexion=Con).asegurar_tablas()
     esperado = f"CREATE TABLE IF NOT EXISTS ECU911.PRODUCCION.EVALUACION ({IOSnowflake._ddl('EVALUACION')})"
     assert " ".join(esperado.split()) in sentencias
+
+
+def test_escribir_usa_tipos_logicos_para_que_ts_no_quede_en_el_ano_56_millones(monkeypatch):
+    """Sin use_logical_type, write_pandas guarda los TIMESTAMP_NTZ de pandas (ns) como si fueran
+    microsegundos: el TS de MONITOREO/ALERTAS salía en el año 56920590."""
+    import snowflake.connector.pandas_tools as pt
+
+    from monitoreo.io_snowflake import IOMonitoreo
+
+    llamadas = []
+    monkeypatch.setattr(pt, "write_pandas", lambda con, df, tabla, **kw: llamadas.append((tabla, df, kw)))
+
+    class Con:
+        def close(self):
+            pass
+
+    df = pd.DataFrame({"lote_id": ["L01"], "h": [3], "tipo": ["datos"], "metrica": ["filas"], "feature": [""],
+                       "valor": [1.0], "ts": [pd.Timestamp("2026-12-02 02:23:12")]})
+    IOMonitoreo(conexion=Con)._escribir(df, "MONITOREO")
+    tabla, enviado, kw = llamadas[0]
+    assert tabla == "MONITOREO" and kw.get("use_logical_type") is True
+    assert enviado["TS"].iloc[0] == pd.Timestamp("2026-12-02 02:23:12")

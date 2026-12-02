@@ -117,7 +117,9 @@ class IOMonitoreo:
         out.columns = [c.upper() for c in out.columns]
         con = self._conexion()
         try:
-            write_pandas(con, out, tabla, database="ECU911", schema="PRODUCCION", quote_identifiers=False)
+            # use_logical_type: sin él, el TS (TIMESTAMP_NTZ) se interpreta en otra unidad y queda en el año ~56 millones.
+            write_pandas(con, out, tabla, database="ECU911", schema="PRODUCCION", quote_identifiers=False,
+                         use_logical_type=True)
         finally:
             con.close()
 

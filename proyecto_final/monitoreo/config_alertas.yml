@@ -63,12 +63,15 @@ reentrenamiento:
 # --- Sistema ------------------------------------------------------------------------------------------
 # 5xx > 1 %: tolerancia de un servicio sin fallos esperados; el lote se envía en ~2 bloques por
 # horizonte, así que un solo 5xx ya dispara (es lo deseado: el 5xx no es ruido).
-# p95 de latencia > 2000 ms por solicitud: la simulación envía bloques de 1000 filas; el modelo
-# (HistGradientBoosting) responde un bloque en decenas de ms, así que 2 s marca una degradación
-# clara (red, memoria, modelo cargándose) y no una variación normal. Ajustar tras la corrida real.
+# p95 de latencia > 10000 ms por solicitud. La latencia es de punta a punta (middleware de la API):
+# incluye el modelo y la escritura SÍNCRONA del registro en Snowflake (abrir la conexión + INSERT),
+# que domina el tiempo. En la corrida de prueba con datos reales (lote L01, bloques de 224 filas)
+# el p95 fue 6090 ms (t+3) y 2492 ms (t+7); el umbral inicial de 2000 ms suponía solo el modelo y
+# disparaba en todos los lotes. Criterio: ~1.5 x el máximo observado en un lote normal (6.1 s ->
+# 9.1 s), redondeado a 10 s. Fijado antes de correr los lotes de la simulación, no ajustado a ellos.
 sistema:
   tasa_5xx_max: 0.01
-  latencia_p95_ms_max: 2000
+  latencia_p95_ms_max: 10000
 
 # --- Calidad de datos (por variable, por lote) ------------------------------------------------------
 calidad:

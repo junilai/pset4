@@ -73,14 +73,16 @@ def test_concepto_consecutivo_sube_a_alta_usando_historial():
 
 
 def test_alertas_de_sistema_y_calidad():
-    a = _eval([_m("tasa_5xx", 0.02, tipo="sistema"), _m("latencia_p95_ms", 2500, tipo="sistema"),
+    a = _eval([_m("tasa_5xx", 0.02, tipo="sistema"), _m("latencia_p95_ms", 12000, tipo="sistema"),
                _m("tasa_5xx", 0.0, tipo="sistema", h=7),
+               _m("latencia_p95_ms", 6090, tipo="sistema", h=7),   # lote normal (incluye el INSERT en Snowflake)
                _m("faltantes_pct", 7.5, feature="lag_7d"), _m("fuera_rango_pct", 1.0, feature="lag_7d"),
                _m("categorias_no_vistas", 1, feature="region")])
     disp = a[a["disparada"]].set_index("metrica")
     assert set(disp.index) == {"tasa_5xx", "latencia_p95_ms", "faltantes_pct", "categorias_no_vistas"}
     assert disp.loc["tasa_5xx", "severidad"] == "alta" and "plataforma" in disp.loc["tasa_5xx", "quien_recibe"].lower()
     assert not a[(a["metrica"] == "tasa_5xx") & (a["h"] == 7)]["disparada"].any()
+    assert not a[(a["metrica"] == "latencia_p95_ms") & (a["h"] == 7)]["disparada"].any()
     assert not a[a["metrica"] == "fuera_rango_pct"]["disparada"].any()
 
 

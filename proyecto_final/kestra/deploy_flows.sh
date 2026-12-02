@@ -29,8 +29,13 @@ done
 echo "Kestra responde."
 
 fallidos=0
-# Flows del PSet 2 (kestra/flows/) y del proyecto final (kestra/*.yml, p. ej. produccion_lotes)
-for f in /kestra/flows/*.yml /kestra/*.yml; do
+# Flows del PSet 2 (kestra/flows/) y del proyecto final (kestra/*.yml). Orden explícito: un Subflow
+# solo se acepta si el flow que lanza ya existe (reentrenamiento <- monitoreo <- produccion_lotes).
+FINALES="/kestra/ingesta.yml /kestra/reentrenamiento.yml /kestra/monitoreo.yml /kestra/produccion_lotes.yml"
+for f in /kestra/*.yml; do
+  case " $FINALES " in *" $f "*) ;; *) FINALES="$FINALES $f" ;; esac   # flows nuevos van al final
+done
+for f in /kestra/flows/*.yml $FINALES; do
   intento=1
   while :; do
     body=$(curl -s -u "$AUTH" -X POST -F "fileUpload=@$f" "$URL/api/v1/main/flows/import")

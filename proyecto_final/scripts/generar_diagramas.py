@@ -230,20 +230,20 @@ def resultado_negocio() -> Path:
     pct = [100 * v / pos for v in anticipados.values()]
     colores = [GRIS, NARANJA, AQUA, AZUL]
 
-    fig, ax = plt.subplots(figsize=(10, 4.4))
+    fig, ax = plt.subplots(figsize=(8.6, 4.6))
     barras = ax.barh(list(anticipados.keys())[::-1], pct[::-1], color=colores[::-1], height=0.62)
     for b, p, n, a in zip(barras, pct[::-1], list(anticipados.values())[::-1], alertas[::-1]):
         ax.text(b.get_width() + 0.5, b.get_y() + b.get_height() / 2,
                 f"{p:.1f} %  ({int(n):,} días; {int(a):,} alertas)", va="center",
-                fontsize=10, color=TINTA)
-    ax.set_xlim(0, 45)
-    ax.set_xlabel(f"% de los {int(pos):,} días de demanda alta anticipados (t+3, 35 semanas, mar–oct 2026)",
+                fontsize=12.5, color=TINTA)
+    ax.set_xlim(0, 62)
+    ax.set_xlabel(f"% de los {int(pos):,} días de demanda alta anticipados\n(aviso a 3 días, 35 semanas, mar–oct 2026)",
                   color=TINTA_2)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     ax.spines["left"].set_color("#cccccc")
     ax.spines["bottom"].set_color("#cccccc")
-    ax.tick_params(colors=TINTA, labelsize=10)
+    ax.tick_params(colors=TINTA, labelsize=12.5)
     ax.grid(axis="x", color="#eeeeee")
     ax.set_axisbelow(True)
     fig.tight_layout()

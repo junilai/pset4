@@ -1,0 +1,48 @@
+# Cambios respecto a los PSets 1–3
+
+Este archivo cumple la sección 10 del enunciado (puntos 4, 5 y 7): registra cada observación recibida en los PSets
+1–3, qué se cambió y en qué archivo, y las decisiones de PSets anteriores que se actualizaron en el proyecto final.
+
+## 1. Observaciones del profesor
+
+> **Pendiente del equipo.** Las observaciones escritas del profesor sobre los PSets 1, 2 y 3 todavía no se han
+> transcrito aquí. Cada integrante debe agregar las que recibió, con el cambio hecho y el archivo. No inventamos
+> observaciones: las filas marcadas *pendiente* se completan con el texto real de la retroalimentación.
+
+| PSet | Observación | Qué cambiamos | Archivo |
+|---|---|---|---|
+| 1 | *Pendiente: observación del profesor sobre el memo del PSet 1.* | *Pendiente* | *Pendiente* |
+| 1 | *Pendiente: observación del profesor sobre el pitch del PSet 1.* | *Pendiente* | *Pendiente* |
+| 2 | *Pendiente: observación del profesor sobre el PSet 2 (pipeline de datos).* | *Pendiente* | *Pendiente* |
+| 3 | *Pendiente: observación del profesor sobre el PSet 3 (experimentación y selección).* | *Pendiente* | *Pendiente* |
+
+## 2. Decisiones actualizadas
+
+Decisiones de PSets anteriores que cambiaron (o se precisaron) con la evidencia del PSet 3 y de la producción
+simulada. Cada cambio está aplicado en todo el proyecto (código, memo, presentación).
+
+| PSet | Decisión anterior | Decisión actual y motivo | Archivo |
+|---|---|---|---|
+| 1 | Umbral de decisión: P(y=1) ≥ 0.70 (punto inicial del memo y del pitch) | **0.14057 (t+3) y 0.15664 (t+7)**, elegidos en la CV del PSet 3: mayor recall con precisión al menos igual a la de la regla. Con 0.70 ninguna probabilidad del champion alcanza el umbral (recall 0). | `src/produccion.py` (`UMBRALES`), `api/main.py` (lo devuelve en cada respuesta) |
+| 1 | Métrica de negocio: reducir ≥ 10 % los días de alta demanda no anticipados frente a la regla estacional, al menos en t+3 (cifra del pitch) | Se mantiene la métrica, pero la cifra del pitch se reemplaza por el **resultado medido** en 36 lotes (mar–oct 2026): **−14.2 % (t+3) y −8.7 % (t+7)** de días no anticipados frente a la regla, con **1.96× y 1.57× más alertas**; **a igual número de alertas, −1.06 % y −0.97 %**. Siempre se reporta junto al número de alertas y a igual número de alertas, para no inflar el resultado. | `docs/evaluacion_resumen.csv`, `notebooks/07_analisis_monitoreo.ipynb` (sección 9), memo §9, presentación |
+| 1 | "221 cantones" (pitch) | **224 unidades geográficas**: los 221 cantones, Sevilla Don Bosco (cantón creado en 2025, con su historia reasignada) y las zonas no delimitadas Las Golondrinas y El Piedrero, como se definió en Gold del PSet 2. | `docs/modelo_dimensional.md`, memo, presentación |
+| 1 | Señales: incluir población cantonal del INEC | No se integró (no hay tasas por habitante). Las features son relativas al P90 propio del cantón (`ratio_nivel_p90`), lo que resuelve la escala sin población. Queda como siguiente paso. | `src/pipeline.py`, memo §10 |
+| 1 | Juicio humano: el responsable operativo revisa cada alerta | Se mantiene, y se agrega un **segundo nivel**: ningún modelo nuevo se promueve sin aprobación humana (pausa en Kestra). Tras la simulación se proponen controles contra la aprobación automática ("rubber-stamping") y un monitoreo central por grupo, porque el responsable local no ve los días no anticipados. | `kestra/reentrenamiento.yml`, memo §6 y §8 |
+| 1 | Despliegue: script diario que genera un CSV y un tablero simple | **Batch semanal por lotes** que pasa por una API (FastAPI, Docker) y registra cada predicción en Snowflake; tablero Streamlit. Batch porque la decisión es de turnos/planificación semanal y la fuente se publica por mes. | `api/`, `kestra/produccion_lotes.yml`, `tablero/` |
+| 2 | Periodo anómalo declarado: solo 2024-01 | Se agrega **2026-10** (+60 % de volumen diario en la fuente, registros completos y únicos) para que el test `silver_volumen_mensual_estable` no bloquee la carga. Se trata como deriva natural documentada; `es_periodo_anomalo` no es feature. | `dbt/dbt_project.yml` |
+| 2 | Fuente: histórico jul-2021 a ago-2026 | Se ingieren **sep y oct 2026** con la misma tubería (flow orquestador nuevo `ingesta.yml`, sin tocar los subflows del PSet 2). Snapshot de producción `data/obt_produccion.parquet` (sha256 `b2094b1f…`). | `kestra/ingesta.yml`, `scripts/snapshot_produccion.py` |
+| 2 | Arranque: `docker compose up -d` levantaba todo | Perfiles por fase (`ingesta`, `ml`, `todo`) y `mem_limit` por servicio para la Mac de 8 GB; Spark worker 1536 MB con executor de 1 GB. | `docker-compose.yml`, `.env.example` |
+| 3 | Target de producción | Se mantiene `y_h = 1` si `n(t+h)` > P90 del cantón y día de la semana, con el **P90 fijo del período de entrenamiento del champion** (no se recalcula en producción), para comparar champion, challenger y regla contra la misma etiqueta. En octubre ese P90 fijo deja de representar "demanda alta" (prevalencia 0.08 → 0.38): se propone un monitor de prevalencia que pida revisarlo. | `src/produccion.py`, memo §7 y §10 |
+| 3 | Referencia del desempeño: media ± desviación de la CV | Se mantiene para la alerta de deriva conceptual y el disparador configurado. Hallazgo: en producción el champion rindió por encima de la CV y el disparador nunca se activó; se propone anclarlo a una ventana de referencia de producción (no aplicado durante la corrida). | `monitoreo/config_alertas.yml`, memo §6 |
+| 3 | `06_reproduccion.ipynb` | Se movió a `notebooks/pset3/` porque el enunciado reserva `06_simulacion_produccion` y `07_analisis_monitoreo`. | `notebooks/pset3/06_reproduccion.ipynb` |
+| 3 | Alias `challenger` = MLP (v2) | Cada reentrenamiento registra su versión como `challenger`; al final de la simulación apunta a v6 (rechazada). La MLP del PSet 3 sigue registrada como v2. | Model Registry (MLflow) |
+| 4 | Umbral de latencia p95: 2000 ms | **10,000 ms**: la latencia de punta a punta incluye la escritura síncrona en Snowflake (2.5–6 s por bloque); 2000 ms disparaba en todos los lotes. Fijado tras el lote de prueba y antes de la simulación. | `monitoreo/config_alertas.yml` |
+| 4 | Variables de calendario en el PSI | `mes_obj`, `dia_semana`, `dow_obj` y los feriados se calculan pero no alertan: un lote semanal no puede tener la distribución anual del entrenamiento. | `monitoreo/config_alertas.yml` |
+
+## 3. Cifras del pitch del PSet 1 reemplazadas (coherencia, punto 7)
+
+| Cifra del pitch | Reemplazo (sección 9 del memo, `docs/evaluacion_resumen.csv`) | Dónde |
+|---|---|---|
+| Meta "≥ 10 % menos días no anticipados" | Resultado: −14.2 % (t+3) / −8.7 % (t+7) frente a la regla con 1.96× / 1.57× alertas; −1.06 % / −0.97 % a igual número de alertas; el modelo anticipa el 28.7 % / 23.8 % de los días de demanda alta (la regla, el 16.9 % / 16.5 %) | README, memo, presentación, nota en `notebooks/05_seleccion.ipynb` |
+| Umbral "≥ 0.70" | 0.14057 / 0.15664 | README, memo, presentación |
+| "221 cantones" | 224 unidades geográficas | memo, presentación |

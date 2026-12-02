@@ -13,6 +13,8 @@ description: |
 
   Código: src/ se sube a los namespace files de ecu911 (kestra-init, ver deploy_flows.sh) y la
   tarea corre dentro de un contenedor python en la red pset2, por eso la API es http://api:8000.
+  Imagen: pset4-kestra-python:local con las dependencias ya instaladas (pullPolicy: NEVER);
+  construirla antes con `docker build -t pset4-kestra-python:local kestra/imagen_python`.
   Lotes consecutivos: ejecutar en orden (L01, L02, ...); cada ejecución evalúa los lotes maduros.
 
 inputs:
@@ -24,17 +26,16 @@ inputs:
 tasks:
   - id: simular
     type: io.kestra.plugin.scripts.python.Commands
-    containerImage: python:3.11-slim
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
     taskRunner:
       type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
       networkMode: pset2          # para llegar a http://api:8000
     namespaceFiles:
       enabled: true
       include:
         - src/**
         - api/p90_entrenamiento.csv
-    beforeCommands:
-      - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scikit-learn==1.9.1 mlflow==3.18.0 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2
     env:
       URL_API: http://api:8000
       SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"

@@ -68,6 +68,14 @@ Completa `SNOWFLAKE_ADMIN_USER` (el **login_name**: `SHOW USERS;` en Snowflake),
 docker compose --profile ingesta up -d    # Kestra, Postgres, Spark, dbt (o --profile todo para todo)
 ```
 
+Los flows del proyecto final (`produccion_lotes`, `monitoreo`, `reentrenamiento`) corren sus tareas
+Python en una imagen local con las dependencias ya instaladas (`pullPolicy: NEVER`). Construirla una
+vez antes de ejecutarlos (~3 min, ~1 GB):
+
+```bash
+docker build -t pset4-kestra-python:local kestra/imagen_python
+```
+
 Kestra (http://localhost:8080) → Flows → `ecu911.run_all` → **Execute** con `desde = 2021-07`,
 `hasta = 2026-08`, `setup = true` (~40 min). Verificación:
 

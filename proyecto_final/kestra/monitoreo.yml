@@ -23,9 +23,10 @@ inputs:
 tasks:
   - id: monitorear
     type: io.kestra.plugin.scripts.python.Commands
-    containerImage: python:3.11-slim
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
     taskRunner:
       type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
       networkMode: pset2          # para llegar a http://api:8000/sistema/{lote_id}
     namespaceFiles:
       enabled: true
@@ -34,8 +35,6 @@ tasks:
         - src/__init__.py
         - src/datos.py
         - src/reentrenar.py       # solo `debe_reentrenar` (import ligero: sin sklearn/mlflow)
-    beforeCommands:
-      - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scipy==1.17.1 pyyaml==6.0.4 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2
     env:
       URL_API: http://api:8000
       SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"

@@ -43,9 +43,10 @@ inputs:
 tasks:
   - id: reentrenar_evaluar
     type: io.kestra.plugin.scripts.python.Commands
-    containerImage: python:3.11-slim
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
     taskRunner:
       type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
       networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
       memory:
         memory: "3GB"
@@ -55,8 +56,6 @@ tasks:
         - src/**
         - api/p90_entrenamiento.csv
         - monitoreo/config_alertas.yml
-    beforeCommands:
-      - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scikit-learn==1.9.1 mlflow==3.18.0 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2 pyyaml==6.0.4
     env:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
@@ -104,9 +103,10 @@ tasks:
     then:
       - id: promover
         type: io.kestra.plugin.scripts.python.Commands
-        containerImage: python:3.11-slim
+        containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
         taskRunner:
           type: io.kestra.plugin.scripts.runner.docker.Docker
+          pullPolicy: NEVER            # imagen local, no está en ningún registro
           networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
           memory:
             memory: "1GB"
@@ -115,8 +115,6 @@ tasks:
           include:
             - src/**
             - api/p90_entrenamiento.csv
-        beforeCommands:
-          - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scikit-learn==1.9.1 mlflow==3.18.0 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2 pyyaml==6.0.4
         env:
           MLFLOW_TRACKING_URI: http://mlflow:5000
           SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
@@ -133,9 +131,10 @@ tasks:
     else:
       - id: rechazar
         type: io.kestra.plugin.scripts.python.Commands
-        containerImage: python:3.11-slim
+        containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
         taskRunner:
           type: io.kestra.plugin.scripts.runner.docker.Docker
+          pullPolicy: NEVER            # imagen local, no está en ningún registro
           networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
           memory:
             memory: "1GB"
@@ -144,8 +143,6 @@ tasks:
           include:
             - src/**
             - api/p90_entrenamiento.csv
-        beforeCommands:
-          - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scikit-learn==1.9.1 mlflow==3.18.0 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2 pyyaml==6.0.4
         env:
           MLFLOW_TRACKING_URI: http://mlflow:5000
           SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
@@ -163,9 +160,10 @@ tasks:
 errors:
   - id: marcar_fallido
     type: io.kestra.plugin.scripts.python.Commands
-    containerImage: python:3.11-slim
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
     taskRunner:
       type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
       networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
       memory:
         memory: "1GB"
@@ -174,8 +172,6 @@ errors:
       include:
         - src/**
         - api/p90_entrenamiento.csv
-    beforeCommands:
-      - pip install --quiet --no-cache-dir pandas==3.1.1 numpy==2.4.6 pyarrow==26.0.1 scikit-learn==1.9.1 mlflow==3.18.0 snowflake-connector-python==5.2.0 python-dotenv==1.2.4 requests==2.34.2 pyyaml==6.0.4
     env:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"

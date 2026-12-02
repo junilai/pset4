@@ -50,6 +50,7 @@ TAGS_REENTRENAMIENTO = ["tags.motivo", "tags.lote_disparo", "tags.lote_evaluacio
                         "tags.lotes_ventana", "tags.rol", "tags.version_champion_base", "tags.run_tuning"]
 SQL_EVALUACION = (f"SELECT LOTE_ID, H, COD_CANTON, PROBABILIDAD, DECISION, Y, DECISION_REGLA "
                   f"FROM {ESQUEMA}.EVALUACION")
+RUTA_SNAPSHOT = RAIZ / "data" / "obt_snapshot.parquet"
 CORTE_ENTRENAMIENTO = "2026-03-01"   # el champion se entrenó con t < 2026-03-01
 CUARTILES = ["Q1 bajo", "Q2", "Q3", "Q4 alto"]
 SQL_PREDICCIONES = (f"SELECT LOTE_ID, HORIZONTE, TS, PROBABILIDAD, DECISION, RESPALDO, VERSION_MODELO, RUN_ID, "
@@ -109,6 +110,15 @@ def corridas_reentrenamiento(corridas: pd.DataFrame, versiones: pd.DataFrame) ->
     r = corridas[corridas["tags.fase"] == "reentrenamiento"]
     r = r.loc[:, r.notna().any()]
     return r.merge(versiones, on="run_id", how="left").reset_index(drop=True)
+
+
+def verificar_snapshot(ruta: Path = RUTA_SNAPSHOT) -> None:
+    """Falla con un mensaje claro si falta la OBT local (región y volumen del cantón para evaluacion_resumen.csv)."""
+    if not Path(ruta).exists():
+        raise FileNotFoundError(
+            f"Falta {ruta}: el snapshot de la OBT está fuera de Git (data/ es ignorado). Créalo con "
+            '`.venv/bin/python -c "from src.datos import descargar_snapshot; descargar_snapshot()"` '
+            "(README, sección de datos) y vuelve a correr la exportación.")
 
 
 def cuartiles_volumen(obt: pd.DataFrame, corte: str = CORTE_ENTRENAMIENTO) -> pd.Series:
@@ -183,7 +193,7 @@ def exportar_snowflake() -> None:
 
 
 def _cantones() -> pd.DataFrame:
-    obt = pd.read_parquet(RAIZ / "data" / "obt_snapshot.parquet",
+    obt = pd.read_parquet(RUTA_SNAPSHOT,
                           columns=["cod_canton", "fecha", "region", "n_emergencias"])
     region = obt.sort_values("fecha").groupby("cod_canton")["region"].last()
     out = pd.DataFrame({"region": region, "cuartil": cuartiles_volumen(obt)}).rename_axis("cod_canton").reset_index()
@@ -226,6 +236,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--solo-mlflow", action="store_true", help="no consulta Snowflake")
     ap.add_argument("--solo-evaluacion", action="store_true", help="solo evaluacion_resumen.csv (Snowflake)")
     a = ap.parse_args(argv)
+    if not a.solo_mlflow:
+        verificar_snapshot()  # antes de conectarse a Snowflake
     if a.solo_evaluacion:
         exportar_evaluacion()
         return 0

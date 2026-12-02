@@ -126,3 +126,11 @@ def test_cantones_con_deriva_misma_eleccion_que_la_carga():
     tabla[COLUMNAS_VOLUMEN] = 1.0
     out, desc = inducir_deriva(tabla, "L20")
     assert elegidos == desc["cantones_alterados"] and len(elegidos) == 10
+
+
+def test_verificar_snapshot_falla_con_mensaje_claro(tmp_path):
+    import pytest
+    with pytest.raises(FileNotFoundError, match="descargar_snapshot"):
+        e.verificar_snapshot(tmp_path / "no_existe.parquet")
+    (tmp_path / "obt.parquet").write_bytes(b"x")
+    e.verificar_snapshot(tmp_path / "obt.parquet")  # existe: no falla

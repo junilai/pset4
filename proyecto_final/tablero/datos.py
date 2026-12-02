@@ -141,9 +141,19 @@ def marcas_alertas(alertas: pd.DataFrame, h: int) -> pd.DataFrame:
 
 
 def marcas_reentrenamientos(reent: pd.DataFrame, h: int) -> pd.DataFrame:
-    """Eventos de reentrenamiento del horizonte: lote_id, decision, version_challenger, motivo_disparo."""
+    """Un evento de reentrenamiento por lote del horizonte (lote_id, decision, version_challenger,
+    motivo_disparo). El ciclo escribe varias filas por evento (disparado -> pendiente -> decisión): se
+    toma la última por ts como decisión final y la última versión de challenger no vacía."""
+    cols = ["lote_id", "decision", "version_challenger", "motivo_disparo"]
     r = reent[(reent["h"] == h) & reent["lote_id"].notna()]
-    return r[["lote_id", "decision", "version_challenger", "motivo_disparo"]].astype({"lote_id": str}).reset_index(drop=True)
+    if r.empty:
+        return pd.DataFrame(columns=cols)
+    r = r.assign(lote_id=r["lote_id"].astype(str)).sort_values("ts", kind="stable")
+    version = (r["version_challenger"].fillna("").astype(str).replace("", pd.NA)
+               .groupby(r["lote_id"]).last().fillna(""))
+    out = r.groupby("lote_id", sort=True).last()[["decision", "motivo_disparo"]]
+    out["version_challenger"] = version
+    return out.reset_index()[cols]
 
 
 def banda_cv(config: dict, h: int) -> tuple[float, float, float]:

@@ -67,6 +67,20 @@ def test_marcas_reentrenamientos():
     assert m["lote_id"].tolist() == ["L2"] and m["decision"].iloc[0] == "disparado"
 
 
+def test_marcas_reentrenamientos_una_marca_por_evento_con_decision_final():
+    """El ciclo deja 3 filas por evento (disparado, pendiente, rechazado): una sola marca con la decisión final."""
+    r = datos.normalizar(pd.DataFrame({
+        "lote_id": ["L08", "L08", "L08", "L08", "L16"], "h": [3, 3, 3, 7, 3],
+        "decision": ["disparado", "pendiente", "rechazado", "disparado", "disparado"],
+        "version_challenger": ["", "3", "3", "", ""], "motivo_disparo": ["cal"] * 5,
+        "ts": ["2026-12-02 03:10", "2026-12-02 03:11", "2026-12-02 03:13", "2026-12-02 03:10", "2026-12-02 03:35"]}),
+        "reentrenamientos")
+    m = datos.marcas_reentrenamientos(r, 3)
+    assert m["lote_id"].tolist() == ["L08", "L16"]
+    assert m["decision"].tolist() == ["rechazado", "disparado"]
+    assert m["version_challenger"].tolist() == ["3", ""]
+
+
 def test_banda_cv_claves_int_y_str():
     for clave in (3, "3"):
         cfg = {"concepto": {"k_desviaciones": 2, "cv": {clave: {"media": 0.2, "desv": 0.05}}}}

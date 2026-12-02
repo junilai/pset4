@@ -44,6 +44,21 @@ CI/CD: los workflows están en `.github/workflows/` **en la raíz del repositori
 `cd.yml` publica `ghcr.io/junilai/pset4-api:<sha del commit>` en cada push a `main` con CI en verde (también con
 tags `api-v*`, usado para la evidencia desde la rama `jarod`).
 
+### Diferencias con la estructura del enunciado
+
+Todo lo que pide el enunciado está en su ruta. Las diferencias son estas, con su motivo:
+
+| Diferencia | Motivo |
+|---|---|
+| `.github/workflows/` en la raíz del repo, no dentro de `proyecto_final/` | GitHub solo lee workflows en la raíz; usan `working-directory: proyecto_final` |
+| `kestra/flows/` (subflujos del PSet 2) además de `kestra/ingesta.yml` | `ingesta.yml` orquesta los subflujos existentes, que se conservan |
+| `docs/reentrenamientos.csv` es la tabla `REENTRENAMIENTOS` (decisiones); las corridas con `fase = reentrenamiento` están en `docs/corridas_reentrenamiento.csv` | el ciclo de decisión humana es evidencia que el enunciado no nombra; ver nota en "Evidencia en `docs/`" |
+| `notebooks/pset3/06_reproduccion.ipynb` | el enunciado reserva `06` para la simulación; la reproducción del PSet 3 se archiva aparte |
+| `src/` con más módulos (`validacion.py`, `experimento.py`, `produccion.py`, `lotes.py`, `simulacion.py`, …), `api/` con `modelos.py`, `registro.py`, datos de referencia, `monitoreo/` con `ejecutar.py`, `io_snowflake.py` | el enunciado lista solo los archivos mínimos; el resto es el soporte de esos módulos |
+| `tablero/`, `scripts/`, `docker/`, `requirements-ci.txt`, `pytest.ini`, `.dockerignore` | tablero de la sección de monitoreo, scripts de carga/exportación/demostración, imágenes y CI sin torch |
+| `docs/` con `figuras/`, `evidencia/`, `resultados/`, `ejemplos/`, `guion_video.md`, memo del PSet 3, etc. | soporte del memo, la presentación y el video |
+| Nombres de PDF con los cuatro apellidos del equipo | el enunciado muestra el patrón con dos apellidos; el equipo tiene cuatro integrantes |
+
 ## Requisitos
 
 - **Docker Desktop** con **~5 GB de memoria** para la demo (perfil `todo`); en el uso diario basta un perfil por fase.

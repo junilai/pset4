@@ -22,6 +22,12 @@ DDL = {
                "ACCION VARCHAR, LOTE_ID VARCHAR, H NUMBER, FEATURE VARCHAR, VALOR FLOAT, DISPARADA BOOLEAN, "
                "TS TIMESTAMP_NTZ",
     "REENTRENAMIENTOS": DDL_REENTRENAMIENTOS,
+    # La escribe src.simulacion (evaluar) solo cuando hay lotes maduros; en los primeros lotes aún no
+    # existe y el monitoreo la lee igual. Mismo DDL que IOSnowflake._ddl("EVALUACION") (lo verifica un test).
+    "EVALUACION": "LOTE_ID VARCHAR, H NUMBER, COD_CANTON VARCHAR, FECHA DATE, FECHA_OBJ DATE, "
+                  "ID_PREDICCION VARCHAR, PROBABILIDAD FLOAT, DECISION VARCHAR, RESPALDO BOOLEAN, "
+                  "VERSION_MODELO VARCHAR, RUN_ID VARCHAR, N_OBJ NUMBER, Y NUMBER, PROB_REGLA FLOAT, "
+                  "DECISION_REGLA VARCHAR",
 }
 
 

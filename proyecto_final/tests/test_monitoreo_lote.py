@@ -112,3 +112,26 @@ def test_flow_monitoreo_es_valido_y_lo_llama_produccion_lotes():
     deploy = (raiz / "kestra" / "deploy_flows.sh").read_text()
     assert "/monitoreo/*.py" in deploy and "config_alertas.yml" in deploy and "referencia_t*.parquet" in deploy
     assert "./monitoreo:/monitoreo:ro" in (raiz / "docker-compose.yml").read_text()
+
+
+def test_asegurar_tablas_crea_evaluacion_antes_del_primer_lote_maduro():
+    """En L01 ningún lote ha madurado: `evaluar` no crea EVALUACION y el monitoreo la lee igual.
+    asegurar_tablas debe crearla con el mismo DDL que src.simulacion."""
+    from monitoreo.io_snowflake import IOMonitoreo
+    from src.simulacion import IOSnowflake
+
+    sentencias = []
+
+    class Cursor:
+        def execute(self, sql, params=()):
+            sentencias.append(" ".join(sql.split()))
+
+    class Con:
+        def cursor(self):
+            return Cursor()
+        def close(self):
+            pass
+
+    IOMonitoreo(conexion=Con).asegurar_tablas()
+    esperado = f"CREATE TABLE IF NOT EXISTS ECU911.PRODUCCION.EVALUACION ({IOSnowflake._ddl('EVALUACION')})"
+    assert " ".join(esperado.split()) in sentencias

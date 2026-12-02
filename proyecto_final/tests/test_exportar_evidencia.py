@@ -108,3 +108,21 @@ def test_resumen_evaluacion_total_y_subgrupos():
     assert q4["positivos"] == 0 and pd.isna(q4["pr_auc"])            # sin positivos: PR-AUC indefinido
     assert list(r.columns[:4]) == ["lote_id", "h", "tipo", "grupo"]
     assert len(r[r.h == 7]) == 1 + 2 + 2                             # total + 2 regiones + 2 cuartiles
+
+
+def test_resumen_evaluacion_agrupa_por_cada_columna_de_cantones():
+    c = _cantones().assign(deriva=["alterado", "sin_alterar", "alterado", "sin_alterar"])
+    r = e.resumen_evaluacion(_ev(), c)
+    assert set(r["tipo"]) == {"total", "region", "cuartil", "deriva"}
+    alt = r[(r.tipo == "deriva") & (r.h == 3) & (r.grupo == "alterado")].iloc[0]
+    assert alt["filas"] == 3 and alt["cantones"] == 2   # A, A, C
+
+
+def test_cantones_con_deriva_misma_eleccion_que_la_carga():
+    from src.lotes import inducir_deriva, COLUMNAS_VOLUMEN
+    cods = pd.Series([f"{i:04d}" for i in range(1, 21)])
+    elegidos = e.cantones_con_deriva(cods)
+    tabla = pd.DataFrame({"cod_canton": cods.repeat(2).to_numpy(), "lote_id": ["L19", "L20"] * 20})
+    tabla[COLUMNAS_VOLUMEN] = 1.0
+    out, desc = inducir_deriva(tabla, "L20")
+    assert elegidos == desc["cantones_alterados"] and len(elegidos) == 10

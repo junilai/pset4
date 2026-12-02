@@ -19,9 +19,10 @@ Archivos (docs/):
 - `corridas_reentrenamiento.csv`: solo las corridas con `tags.fase == 'reentrenamiento'`, con la
   versión del Model Registry que generó cada una y la decisión anotada en esa versión.
 - `evaluacion_resumen.csv`: RESUMEN de EVALUACION (una fila por predicción ya etiquetada, ~105 mil) por
-  lote, horizonte y grupo: `tipo` = total (grupo "todos"), region o cuartil (cuartil de volumen del
+  lote, horizonte y grupo: `tipo` = total (grupo "todos"), region, cuartil (cuartil de volumen del
   cantón con la media diaria de emergencias del período de entrenamiento, t < 2026-03-01, igual que el
-  PSet 3). Trae filas, positivos, PR-AUC, alertas y FN del modelo (umbral de producción) y de la regla,
+  PSet 3) o deriva (alterado / sin_alterar: los 112 cantones a los que la deriva inducida escaló el
+  volumen desde L20, misma semilla que scripts/cargar_lotes.py). Trae filas, positivos, PR-AUC, alertas y FN del modelo (umbral de producción) y de la regla,
   y solo en el total los FN del modelo a igual número de alertas que la regla (spec §8b). Lo usa el
   notebook 07 (subgrupos y resultado de negocio). La región y el volumen salen de data/obt_snapshot.parquet.
 
@@ -139,14 +140,16 @@ def _resumen_grupo(g: pd.DataFrame, igual_alertas: bool) -> pd.Series:
 def resumen_evaluacion(evaluacion: pd.DataFrame, cantones: pd.DataFrame) -> pd.DataFrame:
     """Una fila por (lote_id, h, tipo, grupo) a partir de las filas de EVALUACION.
 
-    `cantones`: cod_canton, region, cuartil. tipo = total (grupo "todos") | region | cuartil."""
+    `cantones`: cod_canton + una columna por agrupación (p. ej. region, cuartil, deriva); cada una da un
+    `tipo` con ese nombre, además de tipo = total (grupo "todos")."""
     ev = minusculas(evaluacion).copy()
     ev["cod_canton"] = ev["cod_canton"].astype(str)
     c = cantones.assign(cod_canton=cantones["cod_canton"].astype(str))
-    ev = ev.merge(c[["cod_canton", "region", "cuartil"]], on="cod_canton", how="left")
+    tipos = [x for x in c.columns if x != "cod_canton"]
+    ev = ev.merge(c, on="cod_canton", how="left")
     ev["todos"] = "todos"
     partes = []
-    for tipo, col in (("total", "todos"), ("region", "region"), ("cuartil", "cuartil")):
+    for tipo, col in [("total", "todos")] + [(t, t) for t in tipos]:
         r = (ev.groupby(["lote_id", "h", col])
              .apply(_resumen_grupo, igual_alertas=(tipo == "total"), include_groups=False)
              .reset_index().rename(columns={col: "grupo"}))
@@ -183,7 +186,17 @@ def _cantones() -> pd.DataFrame:
     obt = pd.read_parquet(RAIZ / "data" / "obt_snapshot.parquet",
                           columns=["cod_canton", "fecha", "region", "n_emergencias"])
     region = obt.sort_values("fecha").groupby("cod_canton")["region"].last()
-    return pd.DataFrame({"region": region, "cuartil": cuartiles_volumen(obt)}).rename_axis("cod_canton").reset_index()
+    out = pd.DataFrame({"region": region, "cuartil": cuartiles_volumen(obt)}).rename_axis("cod_canton").reset_index()
+    out["deriva"] = np.where(out["cod_canton"].isin(cantones_con_deriva(out["cod_canton"])), "alterado", "sin_alterar")
+    return out
+
+
+def cantones_con_deriva(cantones: pd.Series) -> list[str]:
+    """Los cantones que src.lotes.inducir_deriva eligió (misma semilla y fracción que cargar_lotes.py)."""
+    from src.lotes import COLUMNAS_VOLUMEN, DESDE_LOTE_DERIVA, inducir_deriva
+    tabla = pd.DataFrame({"cod_canton": cantones.astype(str), "lote_id": DESDE_LOTE_DERIVA})
+    tabla[COLUMNAS_VOLUMEN] = 1.0
+    return inducir_deriva(tabla, DESDE_LOTE_DERIVA)[1]["cantones_alterados"]
 
 
 def exportar_evaluacion(io=None) -> None:

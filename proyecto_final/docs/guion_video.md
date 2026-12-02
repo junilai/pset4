@@ -4,6 +4,10 @@ El video muestra los 7 momentos que pide el enunciado. Se graba **una sola vez**
 elegida, con el stack ya construido. Los tiempos son de **video editado**: las esperas largas (ingesta, entrenamiento)
 se cortan o se aceleran, y se dice en voz que se cortó.
 
+**Orden de grabación:** el momento 6 deja residuo en MLflow y en el tablero (ver "Limpieza después del momento 6").
+Por eso la toma del **Cierre** (tablero completo con los 36 lotes y solo reentrenamientos rechazados) se graba
+**antes** del momento 6 y se monta al final en edición; el momento 6 se graba al último y se limpia a continuación.
+
 Todos los comandos se ejecutan desde `proyecto_final/`, con el `.env` completo y estas variables cargadas en la
 terminal (no se muestran en pantalla):
 
@@ -138,7 +142,7 @@ automáticamente (CD), el modelo necesita una persona.
 promedio de las 4 ocurrencias previas del mismo día > P90, sin modelo, `umbral: null`) → apagado → predicción con el
 modelo (`respaldo: false`, v1). El token se lee de `.env` y no se imprime; el script borra sus filas de prueba.
 
-### Cierre (10 s)
+### Cierre (10 s) — grabar ANTES del momento 6
 
 Mostrar el tablero completo (36 lotes) y decir el resultado: frente a la regla, el modelo evita 14 % (t+3) de los
 días no anticipados con el doble de alertas; a igual número de alertas, ~1 %.
@@ -157,9 +161,38 @@ días no anticipados con el doble de alertas; a igual número de alertas, ~1 %.
 - Qué queda después de grabar y cómo limpiarlo:
   - Momento 3: una fila `DEMO_VIDEO` en `PREDICCIONES` (borrarla con el `DELETE` de arriba).
   - Momento 6: una corrida y una versión nuevas en MLflow (v7 o siguiente) y filas `pendiente` y `promovido`
-    en `REENTRENAMIENTOS` con motivo `manual: demostración del video`. No se borran (es auditoría); la evidencia
-    entregada en `docs/*.csv` se exportó antes y **no** se debe volver a exportar después de grabar, salvo que se
-    quiera incluir la demo y documentarla.
+    en `REENTRENAMIENTOS` con motivo `manual: demostración del video`. Las filas no se borran (es auditoría); la
+    evidencia entregada en `docs/*.csv` se exportó antes y **no** se debe volver a exportar después de grabar, salvo
+    que se quiera incluir la demo y documentarla. Etiquetas y alias de MLflow: ver la limpieza de arriba.
   - Si se repite el momento 6, la versión nueva vuelve a cambiar; `estado_demo.py` siempre devuelve champion a v1.
+### Limpieza después del momento 6 (obligatoria)
+
+La aprobación en vivo deja: (a) `champion` en la versión nueva (lo revierte `estado_demo.py`), (b) la versión nueva
+(v7 o siguiente) con las etiquetas `decision=promovido` y `champion_previo`, (c) el alias `challenger` movido a esa
+versión y (d) un reentrenamiento `promovido` extra en el tablero en vivo. Pasos, en este orden:
+
+```bash
+.venv/bin/python scripts/estado_demo.py     # champion = v1 en t+3 y t+7
+.venv/bin/python - <<'PY'
+from dotenv import load_dotenv; load_dotenv(".env")
+from mlflow import MlflowClient
+from src.experimento import configurar_mlflow
+configurar_mlflow(); c = MlflowClient()
+NUEVA, ULTIMA_RECHAZADA = "7", "6"          # ajustar: versión creada por la demo y la última challenger rechazada
+for h in (3,):                               # el momento 6 usa h = 3
+    n = f"ecu911-t{h}-modelo"
+    c.set_model_version_tag(n, NUEVA, "decision", "demo_revertida")
+    c.set_registered_model_alias(n, "challenger", ULTIMA_RECHAZADA)
+    print(n, c.get_registered_model(n).aliases)
+PY
+```
+
+Verificar en MLflow → Models que `champion` = v1, `challenger` = última rechazada y la versión de la demo con
+`decision = demo_revertida`.
+
+Las filas extra de `REENTRENAMIENTOS` (`pendiente` y `promovido`, motivo `manual: demostración del video`) **permanecen
+en Snowflake** como auditoría y por eso el tablero en vivo mostrará un reentrenamiento `promovido` más; **no** están en
+los CSV exportados (`docs/*.csv`), que se generaron antes de grabar. Por eso el Cierre se graba antes del momento 6.
+
 - Si Kestra muestra una ejecución de `reentrenamiento` en pausa de una toma anterior, decidirla (Resume con
   `aprobar = false`) antes de lanzar otra: el flow corre uno a la vez y la pausa retiene el turno.

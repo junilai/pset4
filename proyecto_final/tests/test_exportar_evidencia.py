@@ -63,3 +63,48 @@ def test_csv_exportado_lo_lee_el_tablero(tmp_path):
     assert datos.marcas_alertas(leidos["alertas"], 3)["lote_id"].tolist() == ["L20"]
     assert datos.marcas_reentrenamientos(leidos["reentrenamientos"], 3)["lote_id"].tolist() == ["L08"]
     assert leidos["monitoreo"]["valor"].iloc[0] == 0.3
+
+
+def test_cuartiles_volumen_solo_con_entrenamiento():
+    obt = pd.DataFrame({
+        "cod_canton": ["A", "B", "C", "D", "A", "B", "C", "D"],
+        "fecha": pd.to_datetime(["2026-02-01"] * 4 + ["2026-03-05"] * 4),
+        "n_emergencias": [1, 5, 10, 50, 1000, 0, 0, 0]})  # las filas de producción no cuentan
+    q = e.cuartiles_volumen(obt, "2026-03-01")
+    assert q.to_dict() == {"A": "Q1 bajo", "B": "Q2", "C": "Q3", "D": "Q4 alto"}
+
+
+def _ev():
+    # L01 h3: 6 filas en 2 regiones; L01 h7: 2 filas
+    return pd.DataFrame({
+        "LOTE_ID": ["L01"] * 8, "H": [3] * 6 + [7] * 2,
+        "COD_CANTON": ["A", "A", "B", "B", "C", "D", "A", "C"],
+        "PROBABILIDAD": [0.9, 0.1, 0.8, 0.3, 0.2, 0.05, 0.5, 0.4],
+        "DECISION": ["alertar", "no_alertar", "alertar", "alertar", "no_alertar", "no_alertar", "alertar", "no_alertar"],
+        "Y": [1, 0, 0, 1, 1, 0, 1, 1],
+        "DECISION_REGLA": ["no_alertar", "no_alertar", "alertar", "no_alertar", "alertar", "no_alertar",
+                           "no_alertar", "no_alertar"]})
+
+
+def _cantones():
+    return pd.DataFrame({"cod_canton": ["A", "B", "C", "D"], "region": ["Costa", "Costa", "Sierra", "Sierra"],
+                         "cuartil": ["Q1 bajo", "Q2", "Q3", "Q4 alto"]})
+
+
+def test_resumen_evaluacion_total_y_subgrupos():
+    r = e.resumen_evaluacion(_ev(), _cantones())
+    assert set(r["tipo"]) == {"total", "region", "cuartil"}
+    t = r[(r.tipo == "total") & (r.h == 3)].iloc[0]
+    assert t["grupo"] == "todos" and t["filas"] == 6 and t["positivos"] == 3 and t["cantones"] == 4
+    assert t["alertas_modelo"] == 3 and t["fn_modelo"] == 1          # escapa C (0.2)
+    assert t["alertas_regla"] == 2 and t["fn_regla"] == 2            # la regla acierta solo C
+    # a igual número de alertas que la regla (2): top-2 del modelo = A(0.9, y=1), B(0.8, y=0) -> FN 2
+    assert t["fn_modelo_igual_alertas_regla"] == 2
+    assert 0 < t["pr_auc"] <= 1
+    costa = r[(r.tipo == "region") & (r.h == 3) & (r.grupo == "Costa")].iloc[0]
+    assert costa["filas"] == 4 and costa["positivos"] == 2 and costa["alertas_modelo"] == 3 and costa["fn_modelo"] == 0
+    assert pd.isna(costa["fn_modelo_igual_alertas_regla"])          # solo en el total
+    q4 = r[(r.tipo == "cuartil") & (r.h == 3) & (r.grupo == "Q4 alto")].iloc[0]
+    assert q4["positivos"] == 0 and pd.isna(q4["pr_auc"])            # sin positivos: PR-AUC indefinido
+    assert list(r.columns[:4]) == ["lote_id", "h", "tipo", "grupo"]
+    assert len(r[r.h == 7]) == 1 + 2 + 2                             # total + 2 regiones + 2 cuartiles

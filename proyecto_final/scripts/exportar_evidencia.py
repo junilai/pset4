@@ -2,6 +2,7 @@
 
     python scripts/exportar_evidencia.py            # Snowflake (ECU911.PRODUCCION) + MLflow
     python scripts/exportar_evidencia.py --solo-mlflow
+    python scripts/exportar_evidencia.py --solo-evaluacion   # solo evaluacion_resumen.csv
 
 Archivos (docs/):
 - `monitoreo.csv`, `alertas.csv`, `reentrenamientos.csv`: copia completa de las tablas MONITOREO,
@@ -17,6 +18,12 @@ Archivos (docs/):
   que exportaba el notebook 06 del PSet 3 más los tags de reentrenamiento.
 - `corridas_reentrenamiento.csv`: solo las corridas con `tags.fase == 'reentrenamiento'`, con la
   versión del Model Registry que generó cada una y la decisión anotada en esa versión.
+- `evaluacion_resumen.csv`: RESUMEN de EVALUACION (una fila por predicción ya etiquetada, ~105 mil) por
+  lote, horizonte y grupo: `tipo` = total (grupo "todos"), region o cuartil (cuartil de volumen del
+  cantón con la media diaria de emergencias del período de entrenamiento, t < 2026-03-01, igual que el
+  PSet 3). Trae filas, positivos, PR-AUC, alertas y FN del modelo (umbral de producción) y de la regla,
+  y solo en el total los FN del modelo a igual número de alertas que la regla (spec §8b). Lo usa el
+  notebook 07 (subgrupos y resultado de negocio). La región y el volumen salen de data/obt_snapshot.parquet.
 
 Credenciales: se leen de .env (Snowflake vía src.simulacion, MLflow vía src.experimento); nunca se
 imprimen ni se escriben en los CSV.
@@ -27,6 +34,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -39,6 +47,10 @@ COLS_CORRIDAS = ["run_id", "tags.mlflow.runName", "tags.fase", "tags.familia", "
                  "tags.git_commit", "tags.mlflow.parentRunId", "status", "start_time", "end_time"]
 TAGS_REENTRENAMIENTO = ["tags.motivo", "tags.lote_disparo", "tags.lote_evaluacion", "tags.lote_max_ventana",
                         "tags.lotes_ventana", "tags.rol", "tags.version_champion_base", "tags.run_tuning"]
+SQL_EVALUACION = (f"SELECT LOTE_ID, H, COD_CANTON, PROBABILIDAD, DECISION, Y, DECISION_REGLA "
+                  f"FROM {ESQUEMA}.EVALUACION")
+CORTE_ENTRENAMIENTO = "2026-03-01"   # el champion se entrenó con t < 2026-03-01
+CUARTILES = ["Q1 bajo", "Q2", "Q3", "Q4 alto"]
 SQL_PREDICCIONES = (f"SELECT LOTE_ID, HORIZONTE, TS, PROBABILIDAD, DECISION, RESPALDO, VERSION_MODELO, RUN_ID, "
                     f"LATENCIA_MS FROM {ESQUEMA}.PREDICCIONES")
 
@@ -98,6 +110,56 @@ def corridas_reentrenamiento(corridas: pd.DataFrame, versiones: pd.DataFrame) ->
     return r.merge(versiones, on="run_id", how="left").reset_index(drop=True)
 
 
+def cuartiles_volumen(obt: pd.DataFrame, corte: str = CORTE_ENTRENAMIENTO) -> pd.Series:
+    """cod_canton -> cuartil de volumen (media diaria de n_emergencias con fecha < corte), como el PSet 3."""
+    vol = obt[pd.to_datetime(obt["fecha"]) < pd.Timestamp(corte)].groupby("cod_canton")["n_emergencias"].mean()
+    return pd.qcut(vol.rank(method="first"), 4, labels=CUARTILES).astype(str)
+
+
+def _resumen_grupo(g: pd.DataFrame, igual_alertas: bool) -> pd.Series:
+    from sklearn.metrics import average_precision_score
+
+    y = g["y"].to_numpy(dtype=int)
+    score = g["probabilidad"].to_numpy(dtype=float)
+    al_modelo = (g["decision"] == "alertar").to_numpy()
+    al_regla = (g["decision_regla"] == "alertar").to_numpy()
+    pos = int(y.sum())
+    fila = {"cantones": g["cod_canton"].nunique(), "filas": len(y), "positivos": pos,
+            "pr_auc": float(average_precision_score(y, score)) if pos else float("nan"),
+            "alertas_modelo": int(al_modelo.sum()), "fn_modelo": int(((y == 1) & ~al_modelo).sum()),
+            "alertas_regla": int(al_regla.sum()), "fn_regla": int(((y == 1) & ~al_regla).sum()),
+            "fn_modelo_igual_alertas_regla": float("nan")}
+    if igual_alertas:  # mismas reglas que src.reentrenar.metricas_evaluacion: las k filas de mayor score
+        top = np.zeros(len(y), bool)
+        top[np.argsort(-score, kind="stable")[:int(al_regla.sum())]] = True
+        fila["fn_modelo_igual_alertas_regla"] = int(((y == 1) & ~top).sum())
+    return pd.Series(fila)
+
+
+def resumen_evaluacion(evaluacion: pd.DataFrame, cantones: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por (lote_id, h, tipo, grupo) a partir de las filas de EVALUACION.
+
+    `cantones`: cod_canton, region, cuartil. tipo = total (grupo "todos") | region | cuartil."""
+    ev = minusculas(evaluacion).copy()
+    ev["cod_canton"] = ev["cod_canton"].astype(str)
+    c = cantones.assign(cod_canton=cantones["cod_canton"].astype(str))
+    ev = ev.merge(c[["cod_canton", "region", "cuartil"]], on="cod_canton", how="left")
+    ev["todos"] = "todos"
+    partes = []
+    for tipo, col in (("total", "todos"), ("region", "region"), ("cuartil", "cuartil")):
+        r = (ev.groupby(["lote_id", "h", col])
+             .apply(_resumen_grupo, igual_alertas=(tipo == "total"), include_groups=False)
+             .reset_index().rename(columns={col: "grupo"}))
+        partes.append(r.assign(tipo=tipo))
+    out = pd.concat(partes, ignore_index=True)
+    cols = ["lote_id", "h", "tipo", "grupo"]
+    out = out[cols + [x for x in out.columns if x not in cols]]
+    enteros = ["cantones", "filas", "positivos", "alertas_modelo", "fn_modelo", "alertas_regla", "fn_regla",
+               "fn_modelo_igual_alertas_regla"]
+    out[enteros] = out[enteros].astype("Int64")
+    return out.sort_values(["h", "lote_id", "tipo", "grupo"]).reset_index(drop=True)
+
+
 # ---------------------------------------------------------------------------
 # E/S
 # ---------------------------------------------------------------------------
@@ -114,6 +176,21 @@ def exportar_snowflake() -> None:
         df = io.consultar(f"SELECT * FROM {ESQUEMA}.{tabla} ORDER BY TS")
         _guardar(minusculas(df), f"{nombre}.csv")
     _guardar(resumen_predicciones(io.consultar(SQL_PREDICCIONES)), "predicciones.csv")
+    exportar_evaluacion(io)
+
+
+def _cantones() -> pd.DataFrame:
+    obt = pd.read_parquet(RAIZ / "data" / "obt_snapshot.parquet",
+                          columns=["cod_canton", "fecha", "region", "n_emergencias"])
+    region = obt.sort_values("fecha").groupby("cod_canton")["region"].last()
+    return pd.DataFrame({"region": region, "cuartil": cuartiles_volumen(obt)}).rename_axis("cod_canton").reset_index()
+
+
+def exportar_evaluacion(io=None) -> None:
+    if io is None:
+        from src.simulacion import IOSnowflake
+        io = IOSnowflake()
+    _guardar(resumen_evaluacion(io.consultar(SQL_EVALUACION), _cantones()), "evaluacion_resumen.csv")
 
 
 def exportar_mlflow() -> None:
@@ -134,7 +211,11 @@ def exportar_mlflow() -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--solo-mlflow", action="store_true", help="no consulta Snowflake")
+    ap.add_argument("--solo-evaluacion", action="store_true", help="solo evaluacion_resumen.csv (Snowflake)")
     a = ap.parse_args(argv)
+    if a.solo_evaluacion:
+        exportar_evaluacion()
+        return 0
     if not a.solo_mlflow:
         exportar_snowflake()
     exportar_mlflow()

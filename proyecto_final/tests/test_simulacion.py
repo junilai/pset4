@@ -35,6 +35,8 @@ class FakeIO:
         self.envios.append(df)
     def leer_targets(self, h, hasta_lote):
         return self.targets
+    def leer_fecha_obj_max(self, h, hasta_lote):
+        return None          # sin dato de LOTES: la madurez se decide solo con LOTES_TARGET
     def leer_envios_predicciones(self, lotes, h):
         return self.envios_pred
     def leer_features(self, lotes, h):
@@ -118,6 +120,30 @@ def test_seleccionar_lotes_maduros_todo_o_nada():
     assert seleccionar_lotes_maduros(t, "L02", 7) == []
     # hasta_lote=L01: hoy=3 jun; L01 aún no madura
     assert seleccionar_lotes_maduros(t, "L01", 3) == []
+
+
+def test_lote_con_target_parcial_no_madura_si_faltan_filas_sin_publicar():
+    # Fin de la simulación: L02 (h=7) tiene filas cuyo target cae después del último dato publicado;
+    # LOTES_TARGET solo trae las filas publicadas (todas <= hoy), pero el lote completo no ha madurado.
+    t = pd.DataFrame([
+        {"lote_id": "L01", "h": 7, "cod_canton": "0101", "fecha": pd.Timestamp("2026-10-20"),
+         "fecha_obj": pd.Timestamp("2026-10-27"), "n_obj": 5},
+        {"lote_id": "L02", "h": 7, "cod_canton": "0101", "fecha": pd.Timestamp("2026-10-24"),
+         "fecha_obj": pd.Timestamp("2026-10-31"), "n_obj": 5},
+    ])
+    hoy = pd.Timestamp("2026-10-31")
+    # fecha_obj máxima de TODAS las filas de cada lote (tabla LOTES): L02 llega al 1 nov
+    esperado = pd.Series({"L01": pd.Timestamp("2026-10-27"), "L02": pd.Timestamp("2026-11-01")})
+    assert seleccionar_lotes_maduros(t, "L02", 7, hoy=hoy) == ["L01", "L02"]        # sin LOTES: parcial entra
+    assert seleccionar_lotes_maduros(t, "L02", 7, hoy=hoy, esperado=esperado) == ["L01"]
+
+    io = FakeIO(targets=t)
+    io.fecha_lote = lambda lote_id, h: hoy
+    io.leer_fecha_obj_max = lambda h, hasta_lote: esperado
+    io.leer_envios_predicciones = lambda lotes, h: pd.DataFrame()
+    evaluar_lotes_maduros("L02", 7, io=io, df_p90=pd.DataFrame({"h": [7], "cod_canton": ["0101"],
+                                                                  "dia_semana": [1], "p90": [3.0]}))
+    assert io.evaluacion[1] == ["L01"]
 
 
 def test_evaluar_solo_lotes_maduros():

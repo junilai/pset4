@@ -13,6 +13,9 @@ Decisiones:
 - Madurez (todo o nada, por horizonte): "hoy" simulado = máximo `fecha` (t) de `hasta_lote`;
   el lote j entra a la evaluación del horizonte h solo si TODAS sus filas de LOTES_TARGET
   cumplen `fecha_obj <= hoy`. Lotes sin filas de target (noviembre no publicado) nunca entran.
+  LOTES_TARGET solo trae las filas publicadas, así que además se exige que la fecha_obj máxima
+  de TODAS las filas del lote (tabla LOTES) sea <= hoy: un lote con parte del target fuera de los
+  datos (fin de la simulación) no entra con las filas que sí tienen target.
 - `y` usa el P90 fijo del período de entrenamiento (`etiquetar_produccion`); `decision_regla`
   es la regla de negocio (prom_4_mismo_dia > P90) sobre las mismas filas.
 """
@@ -84,9 +87,12 @@ def emparejar(filas: pd.DataFrame, predicciones: list[dict], lote_id: str, h: in
 
 
 def seleccionar_lotes_maduros(targets: pd.DataFrame, hasta_lote: str, h: int,
-                              hoy: pd.Timestamp | None = None) -> list[str]:
+                              hoy: pd.Timestamp | None = None,
+                              esperado: pd.Series | None = None) -> list[str]:
     """Lotes <= hasta_lote cuyas filas de target (horizonte h) tienen todas fecha_obj <= hoy.
-    hoy = máximo `fecha` de `hasta_lote` (si no se pasa). Sin filas de target: no entra."""
+    hoy = máximo `fecha` de `hasta_lote` (si no se pasa). Sin filas de target: no entra.
+    `esperado` (lote_id -> fecha_obj máxima de todas las filas del lote en LOTES): si se da, el
+    lote también debe cumplirla, para no evaluar un lote con target publicado solo en parte."""
     t = targets[(targets["h"] == h) & (targets["lote_id"] <= hasta_lote)]
     if t.empty:
         return []
@@ -96,6 +102,9 @@ def seleccionar_lotes_maduros(targets: pd.DataFrame, hasta_lote: str, h: int,
             return []
         hoy = propios.max()
     max_obj = t.groupby("lote_id")["fecha_obj"].max()
+    if esperado is not None:
+        esp = pd.to_datetime(pd.Series(esperado)).reindex(max_obj.index)
+        max_obj = pd.concat([pd.to_datetime(max_obj), esp], axis=1).max(axis=1)
     return sorted(max_obj[max_obj <= pd.Timestamp(hoy)].index.tolist())
 
 
@@ -223,6 +232,12 @@ class IOSnowflake:
         return self.consultar(f"SELECT * FROM {ESQUEMA}.LOTES_TARGET WHERE H = %s AND LOTE_ID <= %s",
                               (h, hasta_lote))
 
+    def leer_fecha_obj_max(self, h: int, hasta_lote: str) -> pd.Series:
+        """lote_id -> fecha_obj máxima de todas sus filas en LOTES (publicadas o no en LOTES_TARGET)."""
+        df = self.consultar(f"SELECT LOTE_ID, MAX(FECHA_OBJ) AS fecha_obj FROM {ESQUEMA}.LOTES "
+                            f"WHERE H = %s AND LOTE_ID <= %s GROUP BY LOTE_ID", (h, hasta_lote))
+        return df.set_index("lote_id")["fecha_obj"]
+
     def fecha_lote(self, lote_id: str, h: int) -> pd.Timestamp:
         df = self.consultar(f"SELECT MAX(FECHA) AS fecha FROM {ESQUEMA}.LOTES WHERE LOTE_ID = %s AND H = %s",
                             (lote_id, h))
@@ -294,7 +309,8 @@ def evaluar_lotes_maduros(hasta_lote: str, h: int, *, io=None,
     df_p90 = cargar_p90(RUTA_P90) if df_p90 is None else df_p90
     targets = io.leer_targets(h, hasta_lote)
     hoy = io.fecha_lote(hasta_lote, h) if hasattr(io, "fecha_lote") else None
-    lotes = seleccionar_lotes_maduros(targets, hasta_lote, h, hoy=hoy)
+    lotes = seleccionar_lotes_maduros(targets, hasta_lote, h, hoy=hoy,
+                                      esperado=io.leer_fecha_obj_max(h, hasta_lote))
     if not lotes:
         return pd.DataFrame(columns=COLS_EVAL)
     maduros = targets[targets["lote_id"].isin(lotes)]

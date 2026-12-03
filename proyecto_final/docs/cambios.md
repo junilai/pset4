@@ -67,9 +67,8 @@ Las ejecuciones de la réplica local y su procedencia se enumeran en [evidencia/
 
 ## 5. Estructura y continuidad del PSet 3
 
-Se cotejó el árbol del enunciado. El memo, la presentación y los cuatro PDF históricos
-usan `Tierra_Rodriguez` como los dos apellidos del nombre de archivo, según el orden del
-equipo en la portada. Los workflows requeridos están en `proyecto_final/.github/workflows/`,
+Se cotejó el árbol del enunciado. Los memos, el pitch y la presentación usan el sufijo
+`Tierra_Rodriguez_Rodriguez_Cadena_Jarrin`, con los cinco apellidos en el orden de la portada. Los workflows requeridos están en `proyecto_final/.github/workflows/`,
 con copias idénticas en la raíz para que GitHub los ejecute.
 
 Las celdas de `01_eda.ipynb` a `05_seleccion.ipynb` son las del commit `901e96a` de

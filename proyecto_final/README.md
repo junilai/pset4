@@ -309,8 +309,8 @@ del memo y de la presentación se calculan con la simulación histórica de 36 l
 
 ## Documentos
 
-- Documento técnico: [`docs/PSet4_memo_Tierra_Rodriguez.pdf`](docs/PSet4_memo_Tierra_Rodriguez.pdf)
+- Documento técnico: [`docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - [Video de demostración](docs/evidencia/demo_pset4.mp4)
-- [Anexo técnico de la presentación](docs/evidencia/anexo_tecnico_presentacion.pdf)
-- Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez.pdf)
+- [Anexo técnico de la presentación](docs/evidencia/PSet4_presentacion_anexo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
+- Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - Historial: [`docs/historial/`](docs/historial/) · Cambios: [`docs/cambios.md`](docs/cambios.md)

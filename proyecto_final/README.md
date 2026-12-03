@@ -39,24 +39,21 @@ pero emite **1.96×** y **1.57×** más alertas. **A igual número de alertas qu
 | `tests/` | pytest (203 pruebas): contrato, modelo, comportamiento, respaldo, monitoreo, reentrenamiento… |
 | `docs/` | evidencia en CSV, figuras, memo, presentación, `cambios.md`, `guion_video.md`, `historial/` |
 
-CI/CD: los workflows están en `.github/workflows/` **en la raíz del repositorio** (GitHub solo los lee ahí), con
-`working-directory: proyecto_final`. `ci.yml` corre pytest y construye la imagen de la API en cada push y PR;
-`cd.yml` publica `ghcr.io/junilai/pset4-api:<sha del commit>` en cada push a `main` con CI en verde (también con
-tags `api-v*`, usado para la evidencia desde la rama `jarod`).
+Los workflows de entrega están en [`proyecto_final/.github/workflows/`](.github/workflows/).
+GitHub Actions ejecuta las copias idénticas de [`/.github/workflows/`](../.github/workflows/) de la raíz
+del repositorio, con contexto de construcción en `proyecto_final/`. `ci.yml` prueba cada push y PR.
+`cd.yml` publica `ghcr.io/junilai/pset4-api:<sha del commit>` con CI en verde al actualizar `main`
+o crear un tag `api-v*`.
 
-### Diferencias con la estructura del enunciado
+### Continuidad con el PSet 3
 
-Todo lo que pide el enunciado está en su ruta. Las diferencias son estas, con su motivo:
-
-| Diferencia | Motivo |
-|---|---|
-| `.github/workflows/` en la raíz del repo, no dentro de `proyecto_final/` | GitHub solo lee workflows en la raíz; usan `working-directory: proyecto_final` |
-| `kestra/flows/` (subflujos del PSet 2) además de `kestra/ingesta.yml` | `ingesta.yml` orquesta los subflujos existentes, que se conservan |
-| `notebooks/pset3/06_reproduccion.ipynb` | el enunciado reserva `06` para la simulación; la reproducción del PSet 3 se archiva aparte |
-| `src/` con más módulos (`validacion.py`, `experimento.py`, `produccion.py`, `lotes.py`, `simulacion.py`, …), `api/` con `modelos.py`, `registro.py`, datos de referencia, `monitoreo/` con `ejecutar.py`, `io_snowflake.py` | el enunciado lista solo los archivos mínimos; el resto es el soporte de esos módulos |
-| `tablero/`, `scripts/`, `docker/`, `requirements-ci.txt`, `pytest.ini`, `.dockerignore` | tablero de la sección de monitoreo, scripts de carga/exportación/demostración, imágenes y CI sin torch |
-| `docs/` con `figuras/`, `evidencia/`, `resultados/`, `ejemplos/`, `guion_video.md`, memo del PSet 3, etc. | soporte del memo, la presentación y el video |
-| Nombres de PDF con los cuatro apellidos del equipo | el enunciado muestra el patrón con dos apellidos; el equipo usa cuatro apellidos distintos en los nombres de archivo |
+Los notebooks `01_eda` a `05_seleccion` conservan las celdas del PSet 3 original, commit
+[`901e96a`](https://github.com/FelipeRodriguez04/pset_3/tree/901e96a2e2c03ad34f4095caeb6508cbd9bcff80).
+Se actualizaron las salidas de `01` y `02` durante la verificación local. `03`, `04` y `05` conservan
+sus salidas originales de candidatos, tuning y selección. `notebooks/pset3/06_reproduccion.ipynb`
+conserva la verificación del Registry y ajusta la ruta de importación a su nueva ubicación. El
+PSet 4 incorpora `06_simulacion_produccion.ipynb` y `07_analisis_monitoreo.ipynb`, que reutilizan
+el resultado de selección y la preparación de variables del PSet 3.
 
 ## Requisitos
 
@@ -312,8 +309,8 @@ del memo y de la presentación se calculan con la simulación histórica de 36 l
 
 ## Documentos
 
-- Documento técnico: [`docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
+- Documento técnico: [`docs/PSet4_memo_Tierra_Rodriguez.pdf`](docs/PSet4_memo_Tierra_Rodriguez.pdf)
 - [Video de demostración](docs/evidencia/demo_pset4.mp4)
-- [Anexo técnico de la presentación](docs/PSet4_presentacion_anexos.pdf)
-- Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
+- [Anexo técnico de la presentación](docs/evidencia/anexo_tecnico_presentacion.pdf)
+- Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez.pdf)
 - Historial: [`docs/historial/`](docs/historial/) · Cambios: [`docs/cambios.md`](docs/cambios.md)

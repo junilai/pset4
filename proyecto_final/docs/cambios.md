@@ -64,3 +64,15 @@ corresponden a esa instancia.
 | La descarga de la historia para reentrenar falló al recuperar una respuesta grande desde Snowflake. | Se consulta la historia por trimestres con los mismos límites de fechas y se restaura el orden al tipar. | `src/reentrenar.py` |
 
 Las ejecuciones de la réplica local y su procedencia se enumeran en [evidencia/README.md](evidencia/README.md).
+
+## 5. Estructura y continuidad del PSet 3
+
+Se cotejó el árbol del enunciado. El memo, la presentación y los cuatro PDF históricos
+usan `Tierra_Rodriguez` como los dos apellidos del nombre de archivo, según el orden del
+equipo en la portada. Los workflows requeridos están en `proyecto_final/.github/workflows/`,
+con copias idénticas en la raíz para que GitHub los ejecute.
+
+Las celdas de `01_eda.ipynb` a `05_seleccion.ipynb` son las del commit `901e96a` de
+`FelipeRodriguez04/pset_3`. El notebook de reproducción original está en `notebooks/pset3/`
+y resuelve la raíz del proyecto desde su nueva ubicación. Los resultados de negocio
+del PSet 4 están en el notebook 07, el memo y la presentación.

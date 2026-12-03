@@ -1,0 +1,62 @@
+{
+  "pausa": {
+    "id": "2EntQ3TPlfxQDkKQhnJs8",
+    "estado": "PAUSED",
+    "tareas": [
+      {
+        "id": "reentrenar_evaluar",
+        "estado": "SUCCESS"
+      },
+      {
+        "id": "recomendacion",
+        "estado": "SUCCESS"
+      },
+      {
+        "id": "aprobacion",
+        "estado": "PAUSED"
+      }
+    ]
+  },
+  "evaluacion": {
+    "lote_id": "L21",
+    "version": "2",
+    "explicacion": "rechazar: la mejora no supera una desviación (tasa_fn champion 0.8393 vs challenger 0.8214: mejora +0.0179, desviación CV 0.0937)",
+    "recomendacion": "rechazar",
+    "pr_auc_champion": 0.23873222886080872,
+    "tasa_fn_champion": 0.8392857142857143,
+    "pr_auc_challenger": 0.2506303708848096,
+    "tasa_fn_challenger": 0.8214285714285714
+  },
+  "decision": {
+    "id": "2EntQ3TPlfxQDkKQhnJs8",
+    "estado": "SUCCESS",
+    "version_activa": {
+      "nombre": "ecu911-t3-modelo",
+      "version": "1",
+      "alias": "champion",
+      "run_id": "9698cf09ecbf475e9596d2f7b156c717"
+    },
+    "tareas": [
+      {
+        "id": "reentrenar_evaluar",
+        "estado": "SUCCESS"
+      },
+      {
+        "id": "recomendacion",
+        "estado": "SUCCESS"
+      },
+      {
+        "id": "aprobacion",
+        "estado": "SUCCESS"
+      },
+      {
+        "id": "decision",
+        "estado": "SUCCESS"
+      },
+      {
+        "id": "rechazar",
+        "estado": "SUCCESS"
+      }
+    ]
+  }
+}

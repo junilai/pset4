@@ -106,7 +106,7 @@ tasks:
 
   - id: decision
     type: io.kestra.plugin.core.flow.If
-    condition: "{{ outputs.aprobacion.onResume.aprobar }}"
+    condition: "{{ outputs.aprobacion.onResume.aprobar and outputs.reentrenar_evaluar.vars.recomendacion == 'promover' }}"
     then:
       - id: promover
         type: io.kestra.plugin.scripts.python.Commands
@@ -160,9 +160,11 @@ tasks:
           SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
           VERSION_CHALLENGER: "{{ outputs.reentrenar_evaluar.vars.version }}"
           MOTIVO_DECISION: "{{ outputs.aprobacion.onResume.motivo }}"
+          RECOMENDACION: "{{ outputs.reentrenar_evaluar.vars.recomendacion }}"
           DECIDIDO_POR: "{{ outputs.aprobacion.onResume.decidido_por }}"
         commands:
-          - python -m src.reentrenar rechazar --h {{ inputs.h }} --version "$VERSION_CHALLENGER" --motivo "$MOTIVO_DECISION" --por "$DECIDIDO_POR"
+          - >-
+            python -m src.reentrenar rechazar --h {{ inputs.h }} --version "$VERSION_CHALLENGER" --motivo "Evaluación: $RECOMENDACION. Revisión: $MOTIVO_DECISION" --por "$DECIDIDO_POR"
 
 errors:
   - id: marcar_fallido

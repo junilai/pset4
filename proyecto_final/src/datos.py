@@ -57,7 +57,7 @@ COLUMNAS_X = COLUMNAS_ID + FEATURES_NUM + FEATURES_CAT
 # ---------------------------------------------------------------------------
 # Snapshot
 # ---------------------------------------------------------------------------
-def descargar_snapshot(ruta: Path = RUTA_SNAPSHOT) -> Path:
+def descargar_snapshot(ruta: Path = RUTA_SNAPSHOT, *, hasta: str | None = None) -> Path:
     """Lee la OBT completa de Snowflake y la guarda en `ruta` (parquet).
     Credenciales desde variables de entorno / `.env` (nunca en el código)."""
     import snowflake.connector
@@ -77,12 +77,18 @@ def descargar_snapshot(ruta: Path = RUTA_SNAPSHOT) -> Path:
     )
     try:
         cur = con.cursor()
-        cur.execute(f"SELECT * FROM {TABLA_ORIGEN} ORDER BY COD_CANTON, FECHA")
+        filtro = " WHERE FECHA <= %s" if hasta is not None else ""
+        cur.execute(f"SELECT * FROM {TABLA_ORIGEN}{filtro} ORDER BY COD_CANTON, FECHA",
+                    (pd.Timestamp(hasta).date(),) if hasta is not None else ())
         df = cur.fetch_pandas_all()
     finally:
         con.close()
     df.columns = [c.lower() for c in df.columns]
     df = _tipar(df[COLUMNAS_OBT])
+    if hasta is not None:
+        for h in HORIZONTES:
+            fuera_de_corte = df["fecha"] + pd.Timedelta(days=h) > pd.Timestamp(hasta)
+            df.loc[fuera_de_corte, f"obj_n_emergencias_t{h}"] = np.nan
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(ruta, index=False)

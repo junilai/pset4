@@ -1,0 +1,14 @@
+{
+  "lote": "L20",
+  "ejecucion_monitoreo": "FASnukH557bO17VKH3grY",
+  "alertas": [
+    {
+      "nivel": "ERROR",
+      "mensaje": "ALERTA ALTA L20 t+3 psi_probabilidad: valor=0.7512 umbral=0.25 -> Investigar el cambio en la distribución de probabilidades; revisar la fuente de datos (para: Responsable del modelo (ciencia de datos))"
+    },
+    {
+      "nivel": "ERROR",
+      "mensaje": "ALERTA ALTA L20 t+7 psi_probabilidad: valor=0.8224 umbral=0.25 -> Investigar el cambio en la distribución de probabilidades; revisar la fuente de datos (para: Responsable del modelo (ciencia de datos))"
+    }
+  ]
+}

@@ -70,7 +70,11 @@ def leer_snowflake(conexion=conexion_snowflake_desde_env) -> dict[str, pd.DataFr
 
 def leer_csv(directorio: Path | str) -> dict[str, pd.DataFrame]:
     d = Path(directorio)
-    return {n: normalizar(pd.read_csv(d / f"{n}.csv"), n) for n in TABLAS}
+    archivos = {n: f"{n}.csv" for n in TABLAS}
+    decisiones = d / "decisiones_reentrenamiento.csv"
+    if decisiones.exists():
+        archivos["reentrenamientos"] = decisiones.name
+    return {nombre: normalizar(pd.read_csv(d / archivo), nombre) for nombre, archivo in archivos.items()}
 
 
 def cargar(directorio_csv: Path | str, conexion=conexion_snowflake_desde_env) -> tuple[dict, str]:

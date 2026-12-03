@@ -23,7 +23,7 @@ n_gestion_sanitaria,int16,0,0.0
 n_transito_movilidad,int16,0,0.0
 n_servicios_municipales,int16,0,0.0
 n_gestion_siniestros,int16,0,0.0
-n_servicio_militar,int8,0,0.0
+n_servicio_militar,int16,0,0.0
 n_gestion_riesgos,int16,0,0.0
 n_sin_servicio,int16,0,0.0
 lag_1d,float64,224,0.059

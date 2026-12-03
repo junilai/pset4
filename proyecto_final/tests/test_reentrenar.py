@@ -342,14 +342,16 @@ def test_promover_y_rechazar_registran_decision():
     cliente.versiones[("ecu911-t3-modelo", "3")] = SimpleNamespace(version="3", run_id="r3", tags={})
     io = FakeIO(None, None)
     io.filas.append({"h": 3, "version_challenger": "2", "decision": "pendiente", "motivo_disparo": "calendario",
-                     "metricas": json.dumps({"x": 1}), "lote_id": "L08", "ts": pd.Timestamp("2026-01-01")})
+                     "version_champion_previa": "1", "metricas": json.dumps({"recomendacion": "promover"}), "lote_id": "L08", "ts": pd.Timestamp("2026-01-01")})
     promover(3, "2", decidido_por="ana", motivo="mejora clara", cliente=cliente, io=io)
     assert cliente.alias[("ecu911-t3-modelo", "champion")] == "2"
     assert cliente.versiones[("ecu911-t3-modelo", "2")].tags["champion_previo"] == "1"
     fila = io.filas[-1]
     assert (fila["decision"], fila["version_champion_previa"], fila["decidido_por"]) == ("promovido", "1", "ana")
-    assert fila["motivo_disparo"] == "calendario" and json.loads(fila["metricas"]) == {"x": 1}
+    assert fila["motivo_disparo"] == "calendario" and json.loads(fila["metricas"]) == {"recomendacion": "promover"}
 
+    with pytest.raises(ValueError, match="evaluación favorable"):
+        promover(3, "3", decidido_por="ana", motivo="votación", cliente=cliente, io=io)
     rechazar(3, "3", "no mejora", decidido_por="ana", cliente=cliente, io=io)
     assert cliente.alias[("ecu911-t3-modelo", "champion")] == "2"
     assert cliente.versiones[("ecu911-t3-modelo", "3")].tags["decision"] == "rechazado"

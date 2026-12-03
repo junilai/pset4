@@ -46,3 +46,21 @@ simulada. Cada cambio está aplicado en todo el proyecto (código, memo, present
 | Meta "≥ 10 % menos días no anticipados" | Resultado: −14.2 % (t+3) / −8.7 % (t+7) frente a la regla con 1.96× / 1.57× alertas; −1.06 % / −0.97 % a igual número de alertas; el modelo anticipa el 28.7 % / 23.8 % de los días de demanda alta (la regla, el 16.9 % / 16.5 %) | README, memo, presentación, nota en `notebooks/05_seleccion.ipynb` |
 | Umbral "≥ 0.70" | 0.14057 / 0.15664 | README, memo, presentación |
 | "221 cantones" | 224 unidades geográficas | memo, presentación |
+
+## 4. Verificación de la entrega
+
+La rama de entrega parte de la implementación `jarod`, que conserva ambas versiones del PSet 3,
+la evidencia histórica de 36 lotes y el escenario de deriva desde L20. La verificación local usa una copia
+de la OBT y registra las fixtures de los dos campeones en una instancia de MLflow separada,
+con el `run_id` del PSet 3 como referencia. Los identificadores de las corridas de la réplica
+corresponden a esa instancia.
+
+| Hallazgo de verificación | Cambio | Archivo |
+|---|---|---|
+| El paso de promoción aceptaba cualquier aprobación, incluso con una evaluación desfavorable. | Se comprueba la evaluación favorable, la aprobación con motivo y la versión que se comparó. | `kestra/reentrenamiento.yml`, `src/reentrenar.py` |
+| El snapshot histórico podía incorporar meses de la simulación si estos ya estaban en la OBT. | Se agregó un corte inclusivo opcional y se documentó el corte de agosto del PSet 3. | `src/datos.py`, `README.md` |
+| El CSV de predicciones contenía agregados y el nombre del CSV de reentrenamientos correspondía al registro de decisiones. | Se exportan filas individuales, se conserva el agregado histórico y se distingue el registro de decisiones de las corridas filtradas de MLflow. | `scripts/exportar_evidencia.py`, `docs/` |
+| El comando de ejemplo lanzaba las ejecuciones seguidas sin esperar el monitoreo. | El script reproduce los lotes en orden y espera la ejecución hija antes de pasar al siguiente. | `scripts/ejecutar_lotes.py` |
+| La descarga de la historia para reentrenar falló al recuperar una respuesta grande desde Snowflake. | Se consulta la historia por trimestres con los mismos límites de fechas y se restaura el orden al tipar. | `src/reentrenar.py` |
+
+Las ejecuciones de la réplica local y su procedencia se enumeran en [evidencia/README.md](evidencia/README.md).

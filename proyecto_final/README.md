@@ -52,12 +52,11 @@ Todo lo que pide el enunciado está en su ruta. Las diferencias son estas, con s
 |---|---|
 | `.github/workflows/` en la raíz del repo, no dentro de `proyecto_final/` | GitHub solo lee workflows en la raíz; usan `working-directory: proyecto_final` |
 | `kestra/flows/` (subflujos del PSet 2) además de `kestra/ingesta.yml` | `ingesta.yml` orquesta los subflujos existentes, que se conservan |
-| `docs/reentrenamientos.csv` es la tabla `REENTRENAMIENTOS` (decisiones); las corridas con `fase = reentrenamiento` están en `docs/corridas_reentrenamiento.csv` | el ciclo de decisión humana es evidencia que el enunciado no nombra; ver nota en "Evidencia en `docs/`" |
 | `notebooks/pset3/06_reproduccion.ipynb` | el enunciado reserva `06` para la simulación; la reproducción del PSet 3 se archiva aparte |
 | `src/` con más módulos (`validacion.py`, `experimento.py`, `produccion.py`, `lotes.py`, `simulacion.py`, …), `api/` con `modelos.py`, `registro.py`, datos de referencia, `monitoreo/` con `ejecutar.py`, `io_snowflake.py` | el enunciado lista solo los archivos mínimos; el resto es el soporte de esos módulos |
 | `tablero/`, `scripts/`, `docker/`, `requirements-ci.txt`, `pytest.ini`, `.dockerignore` | tablero de la sección de monitoreo, scripts de carga/exportación/demostración, imágenes y CI sin torch |
 | `docs/` con `figuras/`, `evidencia/`, `resultados/`, `ejemplos/`, `guion_video.md`, memo del PSet 3, etc. | soporte del memo, la presentación y el video |
-| Nombres de PDF con los cuatro apellidos del equipo | el enunciado muestra el patrón con dos apellidos; el equipo tiene cuatro integrantes |
+| Nombres de PDF con los cuatro apellidos del equipo | el enunciado muestra el patrón con dos apellidos; el equipo usa cuatro apellidos distintos en los nombres de archivo |
 
 ## Requisitos
 
@@ -234,12 +233,7 @@ acción del PSet 1 y registra cada predicción en `ECU911.PRODUCCION.PREDICCIONE
 
 ```bash
 docker compose --profile ml up -d && docker compose --profile ingesta up -d kestra kestra-init   # sin Spark
-set -a; source .env; set +a
-for i in $(seq -w 1 36); do
-  curl -u "$KESTRA_ADMIN_USER:$KESTRA_ADMIN_PASSWORD" -X POST -F lote_id=L$i \
-    http://localhost:8080/api/v1/main/executions/ecu911/produccion_lotes
-  # esperar a que termine produccion_lotes y su subflow monitoreo (~2.5–3 min) antes del siguiente
-done
+.venv/bin/python scripts/ejecutar_lotes.py --hasta 36
 ```
 
 Cada ejecución envía el lote a la API (bloques de 1,000), revela el target solo de los lotes ya maduros (todas sus
@@ -256,7 +250,7 @@ usa los CSV de `docs/`).
 
 `monitoreo` lanza `reentrenamiento` (por desempeño o cada 8 lotes por calendario). El flow entrena el challenger con
 la ventana (train del PSet 3 + lotes con target, peso 3 a los 8 más recientes), lo compara con el champion en el lote
-madurado más reciente, registra la recomendación y **se detiene en la pausa `aprobacion`**. Para decidir: UI de
+madurado más reciente, registra la recomendación y **se detiene en la pausa `aprobacion`**. La promoción exige una evaluación favorable, aprobación humana con motivo y el mismo modelo activo que se evaluó. Para decidir: UI de
 Kestra → la ejecución → **Resume** (`aprobar`, `motivo`, `decidido_por`), o:
 
 ```bash
@@ -275,7 +269,6 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/07_analisis_monito
 .venv/bin/python scripts/demo_operacion.py rollback --h 3 --version 6  # mueve champion a v6 y lo regresa; JSON en docs/evidencia/
 .venv/bin/python scripts/demo_operacion.py respaldo                    # interruptor de respaldo on -> off
 .venv/bin/python scripts/estado_demo.py                                # estado de demo: champion v1, respaldo apagado
-.venv/bin/python scripts/estado_demo.py --relanzar L20 --limpiar       # además relanza el lote con deriva
 .venv/bin/python scripts/generar_diagramas.py                          # docs/arquitectura.png, modelo_dimensional.png, figuras de la presentación
 ```
 
@@ -286,9 +279,10 @@ Guion del video y uso de `estado_demo.py` entre tomas: [`docs/guion_video.md`](d
 | Archivo | Contenido |
 |---|---|
 | `corridas.csv` | todas las corridas del experimento (`mlflow.search_runs`): 206 del PSet 3 + 8 de reentrenamiento |
-| `corridas_reentrenamiento.csv` | solo las corridas con `fase = reentrenamiento` (versión del Registry y decisión) |
-| `reentrenamientos.csv` | tabla `REENTRENAMIENTOS`: ciclo de cada reentrenamiento (disparo → recomendación → decisión humana y motivo) |
-| `predicciones.csv` | resumen de `PREDICCIONES` por lote y horizonte (109,760 predicciones; versión, run_id, latencia, respaldo) |
+| `reentrenamientos.csv` | solo las corridas con `fase = reentrenamiento` (versión del Registry y decisión) |
+| `decisiones_reentrenamiento.csv` | tabla `REENTRENAMIENTOS`: ciclo de cada reentrenamiento (disparo → recomendación → decisión humana y motivo) |
+| `predicciones_resumen.csv` | resumen por lote y horizonte de las 109,760 predicciones del equipo |
+| `predicciones.csv` | filas individuales exportadas de la réplica local en Snowflake (identidad de registro distinta) |
 | `monitoreo.csv`, `alertas.csv` | tablas `MONITOREO` y `ALERTAS` completas |
 | `evaluacion_resumen.csv` | `EVALUACION` resumida por lote, horizonte y grupo (región, cuartil de volumen, cantones con deriva) |
 | `evidencia/*.json` | rollback y respaldo demostrados |
@@ -297,9 +291,9 @@ Guion del video y uso de `estado_demo.py` entre tomas: [`docs/guion_video.md`](d
 | `cambios.md` | observaciones de los PSets 1–3, qué cambió y dónde; decisiones actualizadas |
 | `historial/` | memos de los PSets 1–3 y pitch del PSet 1 |
 
-Nota sobre nombres: el enunciado llama `reentrenamientos.csv` a las corridas MLflow filtradas por
-`fase = 'reentrenamiento'`; aquí esas corridas están en `corridas_reentrenamiento.csv` y `reentrenamientos.csv`
-guarda el registro de decisiones (lo lee el tablero como respaldo).
+Los resúmenes históricos conservan las corridas y versiones originales del equipo. La réplica local
+identifica las corridas nuevas con `run_id_origen` y exporta detalle individual; los resultados de negocio
+del memo y de la presentación se calculan con la simulación histórica de 36 lotes. La [procedencia de la evidencia](docs/evidencia/README.md) identifica el alcance de la réplica y los reintentos que aparecen en el CSV individual.
 
 **Trazabilidad** de una predicción: `PREDICCIONES.VERSION_MODELO` y `RUN_ID` → corrida en MLflow (`dataset_sha256`,
 `fecha_corte`, `tabla_origen` = `ECU911.OBT.OBT_EMERGENCIAS_CANTON_DIA`) → OBT construida por Spark desde
@@ -319,5 +313,7 @@ guarda el registro de decisiones (lo lee el tablero como respaldo).
 ## Documentos
 
 - Documento técnico: [`docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
+- [Video de demostración](docs/evidencia/demo_pset4.mp4)
+- [Anexo técnico de la presentación](docs/PSet4_presentacion_anexos.pdf)
 - Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - Historial: [`docs/historial/`](docs/historial/) · Cambios: [`docs/cambios.md`](docs/cambios.md)

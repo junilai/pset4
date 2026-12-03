@@ -5,19 +5,11 @@
     python scripts/exportar_evidencia.py --solo-evaluacion   # solo evaluacion_resumen.csv
 
 Archivos (docs/):
-- `monitoreo.csv`, `alertas.csv`, `reentrenamientos.csv`: copia completa de las tablas MONITOREO,
-  ALERTAS y REENTRENAMIENTOS con sus mismas columnas en minúsculas. Son el respaldo CSV del tablero
-  (`tablero/datos.py` los lee si Snowflake no responde). `reentrenamientos.csv` trae todas las filas
-  del ciclo de cada reentrenamiento (disparado -> pendiente -> promovido/rechazado) con métricas,
-  motivo del disparo y motivo de la decisión.
-- `predicciones.csv`: RESUMEN por lote y horizonte, no las filas individuales. PREDICCIONES tiene una
-  fila por predicción (109,760 con las entradas en JSON, decenas de MB), demasiado para el repositorio;
-  el resumen trae predicciones, alertas, tasa de alertas, probabilidad media/p50/p90, respaldo,
-  versiones y run_id del modelo, latencia p50/p95 (ms) y primer/último registro.
-- `corridas.csv`: todas las corridas del experimento MLflow (`mlflow.search_runs`), mismas columnas
-  que exportaba el notebook 06 del PSet 3 más los tags de reentrenamiento.
-- `corridas_reentrenamiento.csv`: solo las corridas con `tags.fase == 'reentrenamiento'`, con la
-  versión del Model Registry que generó cada una y la decisión anotada en esa versión.
+- `monitoreo.csv`, `alertas.csv`, `decisiones_reentrenamiento.csv`: tablas completas de Snowflake.
+- `predicciones.csv`: filas de PREDICCIONES con entradas y trazabilidad individual.
+- `predicciones_resumen.csv`: agregados por lote y horizonte.
+- `corridas.csv`: corridas del experimento MLflow.
+- `reentrenamientos.csv`: corridas con `tags.fase == 'reentrenamiento'` y decisión del registro.
 - `evaluacion_resumen.csv`: RESUMEN de EVALUACION (una fila por predicción ya etiquetada, ~105 mil) por
   lote, horizonte y grupo: `tipo` = total (grupo "todos"), region, cuartil (cuartil de volumen del
   cantón con la media diaria de emergencias del período de entrenamiento, t < 2026-03-01, igual que el
@@ -43,7 +35,7 @@ sys.path.insert(0, str(RAIZ))
 
 DOCS = RAIZ / "docs"
 ESQUEMA = "ECU911.PRODUCCION"
-TABLAS = {"monitoreo": "MONITOREO", "alertas": "ALERTAS", "reentrenamientos": "REENTRENAMIENTOS"}
+TABLAS = {"monitoreo": "MONITOREO", "alertas": "ALERTAS", "decisiones_reentrenamiento": "REENTRENAMIENTOS"}
 COLS_CORRIDAS = ["run_id", "tags.mlflow.runName", "tags.fase", "tags.familia", "tags.horizonte",
                  "tags.git_commit", "tags.mlflow.parentRunId", "status", "start_time", "end_time"]
 TAGS_REENTRENAMIENTO = ["tags.motivo", "tags.lote_disparo", "tags.lote_evaluacion", "tags.lote_max_ventana",
@@ -53,8 +45,7 @@ SQL_EVALUACION = (f"SELECT LOTE_ID, H, COD_CANTON, PROBABILIDAD, DECISION, Y, DE
 RUTA_SNAPSHOT = RAIZ / "data" / "obt_snapshot.parquet"
 CORTE_ENTRENAMIENTO = "2026-03-01"   # el champion se entrenó con t < 2026-03-01
 CUARTILES = ["Q1 bajo", "Q2", "Q3", "Q4 alto"]
-SQL_PREDICCIONES = (f"SELECT LOTE_ID, HORIZONTE, TS, PROBABILIDAD, DECISION, RESPALDO, VERSION_MODELO, RUN_ID, "
-                    f"LATENCIA_MS FROM {ESQUEMA}.PREDICCIONES")
+SQL_PREDICCIONES = f"SELECT * FROM {ESQUEMA}.PREDICCIONES ORDER BY TS, ID_PREDICCION"
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +179,9 @@ def exportar_snowflake() -> None:
     for nombre, tabla in TABLAS.items():
         df = io.consultar(f"SELECT * FROM {ESQUEMA}.{tabla} ORDER BY TS")
         _guardar(minusculas(df), f"{nombre}.csv")
-    _guardar(resumen_predicciones(io.consultar(SQL_PREDICCIONES)), "predicciones.csv")
+    predicciones = minusculas(io.consultar(SQL_PREDICCIONES))
+    _guardar(predicciones, "predicciones.csv")
+    _guardar(resumen_predicciones(predicciones), "predicciones_resumen.csv")
     exportar_evaluacion(io)
 
 
@@ -228,7 +221,7 @@ def exportar_mlflow() -> None:
     versiones = pd.DataFrame([
         {"run_id": mv.run_id, "modelo": mv.name, "version": mv.version, "decision": mv.tags.get("decision", "")}
         for h in (3, 7) for mv in cliente.search_model_versions(f"name='ecu911-t{h}-modelo'")])
-    _guardar(corridas_reentrenamiento(seleccionar_corridas(corridas), versiones), "corridas_reentrenamiento.csv")
+    _guardar(corridas_reentrenamiento(seleccionar_corridas(corridas), versiones), "reentrenamientos.csv")
 
 
 def main(argv: list[str] | None = None) -> int:

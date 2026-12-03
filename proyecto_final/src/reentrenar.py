@@ -287,9 +287,19 @@ class IOReentrenamiento:
         if ruta:
             obt = cargar_snapshot(Path(ruta))
         else:
-            obt = self._io.consultar(f"SELECT {', '.join(COLUMNAS_OBT)} FROM {TABLA_ORIGEN} "
-                                     "WHERE FECHA < %s ORDER BY COD_CANTON, FECHA",
-                                     (INICIO_PRODUCCION.date().isoformat(),))
+            desde = self._io.consultar(
+                f"SELECT MIN(FECHA) AS FECHA FROM {TABLA_ORIGEN}")["fecha"].iloc[0]
+            if pd.isna(desde) or desde >= INICIO_PRODUCCION:
+                raise ValueError("La OBT no contiene historia previa a producción")
+            # Acotar las descargas evita depender de una respuesta de cientos de miles de filas.
+            limites = [desde, *pd.date_range(desde, INICIO_PRODUCCION, freq="QS"), INICIO_PRODUCCION]
+            obt = pd.concat([
+                self._io.consultar(
+                    f"SELECT {', '.join(COLUMNAS_OBT)} FROM {TABLA_ORIGEN} "
+                    "WHERE FECHA >= %s AND FECHA < %s",
+                    (ini.date(), fin.date()))
+                for ini, fin in zip(limites, limites[1:]) if ini < fin
+            ], ignore_index=True)
             obt = _tipar(obt[COLUMNAS_OBT])
         tabla = construir_tabla_modelado(obt, h)
         del obt
@@ -520,10 +530,16 @@ def promover(h: int, version: str, *, decidido_por: str = "", motivo: str = "", 
     io = io or IOReentrenamiento()
     nombre = nombre_modelo(h)
     previa = str(cliente.get_model_version_by_alias(nombre, "champion").version)
+    pend = _pendiente(io, h, version)
+    if not pend or json.loads(pend["metricas"]).get("recomendacion") != "promover":
+        raise ValueError("Se requiere una evaluación favorable para promover el challenger")
+    if str(pend["version_champion_previa"]) != previa:
+        raise ValueError("El champion cambió después de la evaluación; compara de nuevo")
+    if not motivo.strip() or not decidido_por.strip():
+        raise ValueError("La aprobación requiere responsable y motivo")
     cliente.set_registered_model_alias(nombre, "champion", version)
     cliente.set_model_version_tag(nombre, version, "champion_previo", previa)
     cliente.set_model_version_tag(nombre, version, "decision", "promovido")
-    pend = _pendiente(io, h, version)
     io.registrar_reentrenamiento(fila_reentrenamiento(
         h, "promovido", lote_id=pend.get("lote_id"), version_challenger=version, version_champion_previa=previa,
         motivo_disparo=pend.get("motivo_disparo", ""), metricas=pend.get("metricas", ""),

@@ -1,11 +1,16 @@
 """Lecturas de lotes con reintentos y escritura ante fallos del stage de Snowflake."""
 from contextlib import closing
 import logging
+import os
 from time import sleep
 
 import pandas as pd
 
 log = logging.getLogger(__name__)
+SCHEMA_PRODUCCION = os.getenv("SNOWFLAKE_SCHEMA_PRODUCCION", "PRODUCCION")
+if SCHEMA_PRODUCCION not in {"PRODUCCION", "PRODUCCION_PRUEBA"}:
+    raise ValueError(f"Esquema de operación no reconocido: {SCHEMA_PRODUCCION}")
+ESQUEMA = f"ECU911.{SCHEMA_PRODUCCION}"
 
 
 def leer_dataframe(conexion, sql: str, params: tuple = ()) -> pd.DataFrame:
@@ -37,7 +42,7 @@ def escribir_dataframe(con, df: pd.DataFrame, tabla: str, **opciones) -> None:
     from snowflake.connector.pandas_tools import write_pandas
 
     try:
-        write_pandas(con, df, tabla, database="ECU911", schema="PRODUCCION",
+        write_pandas(con, df, tabla, database="ECU911", schema=SCHEMA_PRODUCCION,
                      quote_identifiers=False, **opciones)
         return
     except OperationalError as exc:
@@ -46,7 +51,7 @@ def escribir_dataframe(con, df: pd.DataFrame, tabla: str, **opciones) -> None:
         log.warning("El stage de Snowflake rechazó el PUT por desfase de reloj; se usará INSERT")
     columnas = ", ".join(df.columns)
     marcas = ", ".join(["%s"] * len(df.columns))
-    sql = f"INSERT INTO ECU911.PRODUCCION.{tabla} ({columnas}) VALUES ({marcas})"
+    sql = f"INSERT INTO {ESQUEMA}.{tabla} ({columnas}) VALUES ({marcas})"
     con.autocommit(False)
     try:
         cur = con.cursor()

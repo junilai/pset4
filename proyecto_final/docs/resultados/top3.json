@@ -5,21 +5,21 @@
       "familia": "boosting",
       "pr_auc_cv_mean": 0.17844831074841633,
       "pr_auc_cv_std": 0.0556311892084207,
-      "run_id": "be4cc0808e89485e920ba599c9e98f29"
+      "run_id": "d3ddb33e810840dba161b7422a238f51"
     },
     {
       "modelo": "MLP",
       "familia": "red_neuronal",
       "pr_auc_cv_mean": 0.167116576530641,
       "pr_auc_cv_std": 0.05144837784354963,
-      "run_id": "6cd87b63ac6c4bdcbd53a4429d95be93"
+      "run_id": "2971eaeb3164426eb162a5a0e67535e1"
     },
     {
       "modelo": "LogisticRegression",
       "familia": "lineal",
-      "pr_auc_cv_mean": 0.1619751702099701,
-      "pr_auc_cv_std": 0.034437748669851706,
-      "run_id": "a2481c1c3e8d4ae9a5db0ed966b3acfd"
+      "pr_auc_cv_mean": 0.16197514265584925,
+      "pr_auc_cv_std": 0.034437705886736746,
+      "run_id": "913570e04ba44868ae9dc22a7929020b"
     }
   ],
   "7": [
@@ -28,21 +28,21 @@
       "familia": "boosting",
       "pr_auc_cv_mean": 0.1781038524450623,
       "pr_auc_cv_std": 0.0540983940260959,
-      "run_id": "120cb344e44d478a8fa4acc3258d037d"
+      "run_id": "356efa04bca342e79917cb4ea00ea492"
     },
     {
       "modelo": "MLP",
       "familia": "red_neuronal",
-      "pr_auc_cv_mean": 0.17412078058026256,
-      "pr_auc_cv_std": 0.05689693228254917,
-      "run_id": "1cd69c1ecd074ab2bc0aa566782a7a15"
+      "pr_auc_cv_mean": 0.17412078058026254,
+      "pr_auc_cv_std": 0.056896932282549155,
+      "run_id": "34f4c6dc9f2842daa9af3f0b4ba1203a"
     },
     {
       "modelo": "LogisticRegression",
       "familia": "lineal",
-      "pr_auc_cv_mean": 0.16322646092249357,
-      "pr_auc_cv_std": 0.038185768865943576,
-      "run_id": "f19e78cb64c3461b8771e10a2a2730e6"
+      "pr_auc_cv_mean": 0.1632264608149037,
+      "pr_auc_cv_std": 0.038185768922288595,
+      "run_id": "b0fe8c2aaee74feca79ef346443fa4b5"
     }
   ]
 }

@@ -11,10 +11,9 @@ from typing import Callable
 
 import pandas as pd
 
-from src.io_snowflake import escribir_dataframe, leer_dataframe
+from src.io_snowflake import ESQUEMA, escribir_dataframe, leer_dataframe
 from src.reentrenar import DDL_REENTRENAMIENTOS, registrar_reentrenamiento_sf
 
-ESQUEMA = "ECU911.PRODUCCION"
 RAIZ = Path(__file__).resolve().parents[1]
 DDL = {
     "MONITOREO": "LOTE_ID VARCHAR, H NUMBER, TIPO VARCHAR, METRICA VARCHAR, FEATURE VARCHAR, "

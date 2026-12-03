@@ -32,14 +32,13 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from src.io_snowflake import escribir_dataframe, leer_dataframe
+from src.io_snowflake import ESQUEMA, escribir_dataframe, leer_dataframe
 from src.datos import COLUMNAS_X
 from src.lotes import etiquetar_produccion
 from src.produccion import cargar_p90, regla_respaldo
 
 RAIZ = Path(__file__).resolve().parents[1]
 RUTA_P90 = RAIZ / "api" / "p90_entrenamiento.csv"
-ESQUEMA = "ECU911.PRODUCCION"
 COLS_ENVIO = ["lote_id", "h", "cod_canton", "fecha", "fecha_obj", "id_prediccion"]
 COLS_EVAL = ["lote_id", "h", "cod_canton", "fecha", "fecha_obj", "id_prediccion", "probabilidad",
              "decision", "respaldo", "version_modelo", "run_id", "n_obj", "y",

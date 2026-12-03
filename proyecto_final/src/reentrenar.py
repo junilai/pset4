@@ -38,8 +38,9 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from src.io_snowflake import ESQUEMA, SCHEMA_PRODUCCION
+
 RAIZ = Path(__file__).resolve().parents[1]
-ESQUEMA = "ECU911.PRODUCCION"
 INICIO_PRODUCCION = pd.Timestamp("2026-03-01")   # primer día de producción = inicio del hold-out del PSet 3
 HIPERPARAMETROS_HGB = {"learning_rate": float, "max_leaf_nodes": int, "min_samples_leaf": int,
                        "l2_regularization": float, "max_features": float, "max_iter": int}
@@ -54,7 +55,8 @@ AVISO_DESV = ("la desviación de la métrica de negocio no está calculada en mo
 
 
 def nombre_modelo(h: int) -> str:
-    return f"ecu911-t{h}-modelo"
+    prefijo = "ecu911-prueba" if SCHEMA_PRODUCCION == "PRODUCCION_PRUEBA" else "ecu911"
+    return f"{prefijo}-t{h}-modelo"
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +391,8 @@ def _cargar_modelo(nombre: str, version: str):
 
 def _configurar():
     from src.experimento import configurar_mlflow
-    configurar_mlflow()
+    experimento = "ecu911-prueba-desempeno" if SCHEMA_PRODUCCION == "PRODUCCION_PRUEBA" else None
+    configurar_mlflow(experimento=experimento)
 
 
 def desv_cv_negocio(h: int, cliente=None, descargar: Callable[[str], pd.DataFrame] | None = None

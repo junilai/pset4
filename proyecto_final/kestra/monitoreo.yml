@@ -19,6 +19,11 @@ inputs:
     type: STRING
     description: Identificador del lote (L01, L02, ...)
     validator: ^L\d{2}$
+  - id: esquema
+    type: STRING
+    description: Esquema de operación o copia aislada para pruebas
+    defaults: PRODUCCION
+    validator: ^PRODUCCION(_PRUEBA)?$
 
 tasks:
   - id: monitorear
@@ -44,6 +49,7 @@ tasks:
       SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
       SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
       SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
     commands:
       - python -m monitoreo.ejecutar {{ inputs.lote_id }}
 
@@ -62,6 +68,7 @@ tasks:
           h: 3
           motivo: "{{ outputs.monitorear.vars.motivo_3 }}"
           lote_id: "{{ inputs.lote_id }}"
+          esquema: "{{ inputs.esquema }}"
         wait: false
         inheritLabels: true
 
@@ -77,5 +84,6 @@ tasks:
           h: 7
           motivo: "{{ outputs.monitorear.vars.motivo_7 }}"
           lote_id: "{{ inputs.lote_id }}"
+          esquema: "{{ inputs.esquema }}"
         wait: false
         inheritLabels: true

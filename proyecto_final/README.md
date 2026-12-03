@@ -13,10 +13,9 @@ fuente (datosabiertos.gob.ec) → Raw/Bronze → Silver → Gold → OBT (Snowfl
 
 ![Arquitectura](docs/arquitectura.png)
 
-Resultado de la producción simulada (36 lotes semanales, marzo–octubre de 2026; detalle en
-`notebooks/07_analisis_monitoreo.ipynb` y en el memo): el modelo anticipó el **28.7 %** (t+3) y el **23.8 %** (t+7) de
-los días de demanda alta; frente a la regla actual evita el **14.2 %** y el **8.7 %** de sus días no anticipados,
-pero emite **1.96×** y **1.57×** más alertas. **A igual número de alertas que la regla la ventaja es de ~1 %.**
+La **corrida de entrega L12–L23** registró **37.632 predicciones** y etiquetas completas hasta L22. Frente a la regla estacional, el modelo evitó **120 omisiones a t+3** y **70 a t+7**, con 478 y 246 alertas adicionales. A igual número de alertas, evitó 16 y 13 omisiones respectivamente. En una prueba aislada, dos lotes consecutivos con desempeño bajo activaron el reentrenamiento hasta la pausa de aprobación. [Evidencia de la corrida y de la prueba](docs/evidencia/README.md)
+
+La simulación histórica de 36 lotes, de marzo a octubre de 2026, evitó 14,2 % y 8,7 % de las omisiones de la regla con 1,96 y 1,57 veces tantas alertas. Los resúmenes históricos y los resultados de entrega se analizan en secciones distintas del notebook 07. [Simulación histórica](docs/evidencia/historica_36_lotes/)
 
 ## Contenido
 
@@ -36,7 +35,7 @@ pero emite **1.96×** y **1.57×** más alertas. **A igual número de alertas qu
 | `notebooks/06_simulacion_produccion.ipynb`, `07_analisis_monitoreo.ipynb` | resultados de la simulación; monitoreo, ética y resultado de negocio |
 | `notebooks/pset3/06_reproduccion.ipynb` | reproducción del PSet 3 (carga `@champion` y reproduce la métrica) |
 | `scripts/` | exportaciones, carga de lotes, demostraciones y diagramas (ver abajo) |
-| `tests/` | pytest (203 pruebas): contrato, modelo, comportamiento, respaldo, monitoreo, reentrenamiento… |
+| `tests/` | pytest (205 pruebas): contrato, modelo, comportamiento, respaldo, monitoreo, reentrenamiento… |
 | `docs/` | evidencia en CSV, figuras, memo, presentación, `cambios.md`, `guion_video.md`, `historial/` |
 
 Los workflows de entrega están en [`proyecto_final/.github/workflows/`](.github/workflows/).
@@ -128,7 +127,7 @@ docker compose --profile todo up -d      # todo a la vez (demo; Docker con ~5 GB
 ```bash
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt     # completo (notebooks del PSet 3 incluidos)
-REGISTRO=archivo .venv/bin/python -m pytest                       # 203 pruebas, sin Snowflake ni MLflow
+REGISTRO=archivo .venv/bin/python -m pytest                       # 205 pruebas, sin Snowflake ni MLflow
 ```
 
 Para replicar el CI basta `requirements-ci.txt` (sin torch/timesfm). Las pruebas cubren: contrato de la API
@@ -233,6 +232,8 @@ docker compose --profile ml up -d && docker compose --profile ingesta up -d kest
 .venv/bin/python scripts/ejecutar_lotes.py --hasta 36
 ```
 
+La corrida de entrega se ejecutó desde una tabla de resultados limpia con `.venv/bin/python scripts/ejecutar_lotes.py --desde 12 --hasta 23`. Para repetir la prueba de desempeño tras esa corrida, importar los flows actualizados y ejecutar `.venv/bin/python -m scripts.probar_disparo_desempeno` desde `proyecto_final/`. La prueba crea el esquema nuevo `PRODUCCION_PRUEBA`, registra un modelo de prueba y deja el candidato en pausa para revisión.
+
 Cada ejecución envía el lote a la API (bloques de 1,000), revela el target solo de los lotes ya maduros (todas sus
 filas con `t+h` publicado) y lanza `monitoreo`. Resumen: `notebooks/06_simulacion_produccion.ipynb`.
 
@@ -275,22 +276,20 @@ Guion del video y uso de `estado_demo.py` entre tomas: [`docs/guion_video.md`](d
 
 | Archivo | Contenido |
 |---|---|
-| `corridas.csv` | todas las corridas del experimento (`mlflow.search_runs`): 206 del PSet 3 + 8 de reentrenamiento |
+| `corridas.csv` | todas las corridas del experimento (`mlflow.search_runs`): 211 corridas en el experimento de la cuenta de entrega, incluidas 3 de reentrenamiento |
 | `reentrenamientos.csv` | solo las corridas con `fase = reentrenamiento` (versión del Registry y decisión) |
 | `decisiones_reentrenamiento.csv` | tabla `REENTRENAMIENTOS`: ciclo de cada reentrenamiento (disparo → recomendación → decisión humana y motivo) |
-| `predicciones_resumen.csv` | resumen por lote y horizonte de las 109,760 predicciones del equipo |
-| `predicciones.csv` | filas individuales exportadas de la réplica local en Snowflake (identidad de registro distinta) |
+| `predicciones_resumen.csv` | resumen por lote y horizonte de las 37.632 predicciones L12–L23 |
+| `predicciones.csv` | 37.632 filas individuales de la corrida L12–L23 exportadas de Snowflake |
 | `monitoreo.csv`, `alertas.csv` | tablas `MONITOREO` y `ALERTAS` completas |
 | `evaluacion_resumen.csv` | `EVALUACION` resumida por lote, horizonte y grupo (región, cuartil de volumen, cantones con deriva) |
-| `evidencia/*.json` | rollback y respaldo demostrados |
+| `evidencia/*.json` | rollback, respaldo y ejecuciones de reentrenamiento por calendario y desempeño |
 | `figuras/`, `resultados/` | figuras y tablas de los notebooks |
 | `PSet4_memo_…pdf`, `PSet4_presentacion_…pdf` | documento técnico y presentación ejecutiva |
 | `cambios.md` | observaciones de los PSets 1–3, qué cambió y dónde; decisiones actualizadas |
 | `historial/` | memos de los PSets 1–3 y pitch del PSet 1 |
 
-Los resúmenes históricos conservan las corridas y versiones originales del equipo. La réplica local
-identifica las corridas nuevas con `run_id_origen` y exporta detalle individual; los resultados de negocio
-del memo y de la presentación se calculan con la simulación histórica de 36 lotes. La [procedencia de la evidencia](docs/evidencia/README.md) identifica el alcance de la réplica y los reintentos que aparecen en el CSV individual.
+Los CSV principales y las salidas del notebook 06 corresponden a L12–L23. El histórico de 36 lotes se conserva con sus versiones e identificadores originales en [docs/evidencia/historica_36_lotes/](docs/evidencia/historica_36_lotes/). El notebook 07 analiza ambos períodos y documenta la [prueba de desempeño en un esquema aislado](docs/evidencia/disparo_desempeno.json).
 
 **Trazabilidad** de una predicción: `PREDICCIONES.VERSION_MODELO` y `RUN_ID` → corrida en MLflow (`dataset_sha256`,
 `fecha_corte`, `tabla_origen` = `ECU911.OBT.OBT_EMERGENCIAS_CANTON_DIA`) → OBT construida por Spark desde

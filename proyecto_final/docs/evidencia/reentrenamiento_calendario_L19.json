@@ -1,0 +1,44 @@
+{
+  "3": {
+    "id": "7bOBIiYmqdm862u7juscP2",
+    "estado": "SUCCESS",
+    "tareas": {
+      "reentrenar_evaluar": "SUCCESS",
+      "recomendacion": "SUCCESS",
+      "aprobacion": "SUCCESS",
+      "decision": "SUCCESS",
+      "rechazar": "SUCCESS"
+    },
+    "comparacion": {
+      "lote_id": "L18",
+      "version": "5",
+      "explicacion": "rechazar: la mejora no supera una desviación (tasa_fn champion 0.7203 vs challenger 0.6949: mejora +0.0254, desviación CV 0.0937)",
+      "recomendacion": "rechazar",
+      "pr_auc_champion": 0.27419305347132283,
+      "tasa_fn_champion": 0.7203389830508474,
+      "pr_auc_challenger": 0.29970466700384674,
+      "tasa_fn_challenger": 0.6949152542372882
+    }
+  },
+  "7": {
+    "id": "1fT5liegAI1viWWEGIzvSv",
+    "estado": "SUCCESS",
+    "tareas": {
+      "reentrenar_evaluar": "SUCCESS",
+      "recomendacion": "SUCCESS",
+      "aprobacion": "SUCCESS",
+      "decision": "SUCCESS",
+      "rechazar": "SUCCESS"
+    },
+    "comparacion": {
+      "lote_id": "L22",
+      "version": "4",
+      "explicacion": "rechazar: la mejora no supera una desviación (tasa_fn champion 0.8526 vs challenger 0.8316: mejora +0.0211, desviación CV 0.0742)",
+      "recomendacion": "rechazar",
+      "pr_auc_champion": 0.1923320169864538,
+      "tasa_fn_champion": 0.8526315789473684,
+      "pr_auc_challenger": 0.20320910812458012,
+      "tasa_fn_challenger": 0.8315789473684211
+    }
+  }
+}

@@ -46,6 +46,11 @@ inputs:
     type: STRING
     description: Lote cuyo monitoreo disparó el reentrenamiento (vacío si es manual)
     defaults: ""
+  - id: esquema
+    type: STRING
+    description: Esquema de operación o copia aislada para pruebas
+    defaults: PRODUCCION
+    validator: ^PRODUCCION(_PRUEBA)?$
 
 tasks:
   - id: reentrenar_evaluar
@@ -71,6 +76,7 @@ tasks:
       SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
       SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
       SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
       MOTIVO_DISPARO: "{{ inputs.motivo }}"
       LOTE_DISPARO: "{{ inputs.lote_id }}"
     commands:
@@ -130,6 +136,7 @@ tasks:
           SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
           SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
           SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+          SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
           VERSION_CHALLENGER: "{{ outputs.reentrenar_evaluar.vars.version }}"
           MOTIVO_DECISION: "{{ outputs.aprobacion.onResume.motivo }}"
           DECIDIDO_POR: "{{ outputs.aprobacion.onResume.decidido_por }}"
@@ -158,6 +165,7 @@ tasks:
           SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
           SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
           SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+          SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
           VERSION_CHALLENGER: "{{ outputs.reentrenar_evaluar.vars.version }}"
           MOTIVO_DECISION: "{{ outputs.aprobacion.onResume.motivo }}"
           RECOMENDACION: "{{ outputs.reentrenar_evaluar.vars.recomendacion }}"
@@ -189,6 +197,7 @@ errors:
       SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
       SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
       SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
       LOTE_DISPARO: "{{ inputs.lote_id }}"
       EJECUCION: "{{ execution.id }}"
     commands:

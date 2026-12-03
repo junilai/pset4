@@ -149,7 +149,7 @@ docker compose --profile ingesta up -d
 Kestra → Flows → `ecu911.run_all` → **Execute** con `desde = 2021-07`, `hasta = 2026-08`, `setup = true`
 (crea los objetos de Snowflake, carga Bronze mes a mes con retries y corre `transform`: dbt Silver/Gold + tests,
 Spark OBT y reconciliación). Detalle, backfill y problemas conocidos: [`docs/pipeline_pset2.md`](docs/pipeline_pset2.md);
-modelo dimensional: [`docs/modelo_dimensional.md`](docs/modelo_dimensional.md) y `docs/modelo_dimensional.png`.
+modelo dimensional: [`docs/modelo_dimensional.md`](docs/modelo_dimensional.md). Gold incluye el hecho diario que consume Spark y el hecho analítico con dimensión de servicio.
 
 ```sql
 SELECT COUNT(*), COUNT(DISTINCT COD_CANTON, FECHA), MAX(FECHA) FROM ECU911.OBT.OBT_EMERGENCIAS_CANTON_DIA;
@@ -313,4 +313,5 @@ del memo y de la presentación se calculan con la simulación histórica de 36 l
 - [Video de demostración](docs/evidencia/demo_pset4.mp4)
 - [Anexo técnico de la presentación](docs/evidencia/PSet4_presentacion_anexo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
+- [Cobertura, estabilidad del P90 y validación operativa](docs/validacion_operativa.md)
 - Historial: [`docs/historial/`](docs/historial/) · Cambios: [`docs/cambios.md`](docs/cambios.md)

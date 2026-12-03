@@ -46,3 +46,37 @@ models:
               field: fecha
       - name: n_emergencias
         tests: [not_null]
+
+  - name: dim_servicio
+    description: Catálogo de los siete servicios de la fuente y una categoría para incidentes sin servicio registrado.
+    columns:
+      - name: servicio_id
+        tests: [unique, not_null]
+      - name: servicio
+        tests: [unique, not_null]
+      - name: servicio_fuente
+        tests: [unique]
+
+  - name: fct_emergencias_canton_dia_servicio
+    description: Una fila por cantón, fecha y servicio con incidentes. Comparte las dimensiones geográfica y temporal con el hecho de la OBT.
+    columns:
+      - name: cod_canton
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_canton')
+              field: cod_canton
+      - name: fecha
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_fecha')
+              field: fecha
+      - name: servicio_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_servicio')
+              field: servicio_id
+      - name: n_emergencias
+        tests: [not_null]

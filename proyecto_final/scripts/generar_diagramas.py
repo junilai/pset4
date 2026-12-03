@@ -142,7 +142,7 @@ def _tabla(ax, x, y_top, w, titulo, filas, zona, nota=""):
                                 fc="white", ec=GRIS_BORDE, lw=1.1))
     ax.add_patch(FancyBboxPatch((x, y_top - alto_fila - 0.05), w, alto_fila + 0.05,
                                 boxstyle="round,pad=0.02,rounding_size=0.06", fc=ZONAS[zona], ec=GRIS_BORDE, lw=1.1))
-    ax.text(x + w / 2, y_top - alto_fila / 2 - 0.03, titulo, ha="center", va="center", fontsize=10.5,
+    ax.text(x + w / 2, y_top - alto_fila / 2 - 0.03, titulo, ha="center", va="center", fontsize=9 if len(titulo) > 30 else 10.5,
             fontweight="bold", color=TINTA)
     for i, (clave, col, tipo) in enumerate(filas):
         yy = y_top - alto_fila * (i + 1.5) - 0.07
@@ -156,36 +156,38 @@ def _tabla(ax, x, y_top, w, titulo, filas, zona, nota=""):
 
 
 def modelo_dimensional() -> Path:
-    fig, ax = plt.subplots(figsize=(13, 5.1))
+    fig, ax = plt.subplots(figsize=(13, 6))
     ax.set_xlim(0, 13)
-    ax.set_ylim(1.1, 6.2)
+    ax.set_ylim(0.1, 6.5)
     ax.axis("off")
 
-    canton = [("PK", "cod_canton", "varchar (DPA, 4 díg.)"), ("", "canton", "varchar"),
-              ("", "cod_provincia", "varchar"), ("", "provincia", "varchar"),
-              ("", "region", "Costa/Sierra/Amazonía/…"), ("", "es_zona_no_delimitada", "boolean")]
-    hecho = [("PK FK", "cod_canton", "varchar"), ("PK FK", "fecha", "date"),
-             ("", "n_emergencias", "int (0 si no hubo)"), ("", "n_seguridad_ciudadana", "int"),
-             ("", "n_gestion_sanitaria", "int"), ("", "n_transito_movilidad", "int"),
-             ("", "n_servicios_municipales", "int"), ("", "n_gestion_siniestros", "int"),
-             ("", "n_servicio_militar", "int"), ("", "n_gestion_riesgos", "int"), ("", "n_sin_servicio", "int")]
-    fecha = [("PK", "fecha", "date"), ("", "anio, mes, periodo", "int, int, YYYY-MM"),
-             ("", "dia_semana, nombre_dia", "1=lunes … 7"), ("", "es_fin_de_semana", "boolean"),
-             ("", "es_feriado, nombre_feriado", "seed dbt"), ("", "es_periodo_anomalo", "2024-01, 2026-10")]
+    canton = [("PK", "cod_canton", "varchar"), ("", "cantón, provincia, región", "")]
+    fecha = [("PK", "fecha", "date"), ("", "día, mes, feriado", "calendario")]
+    servicio = [("PK", "servicio_id", "varchar"), ("", "servicio", "nombre visible"),
+                ("", "servicio_fuente", "nulo si no se informó")]
+    hecho_dia = [("PK FK", "cod_canton", "varchar"), ("PK FK", "fecha", "date"),
+                 ("", "n_emergencias", "int"), ("", "conteos por servicio", "8 columnas")]
+    hecho_servicio = [("PK FK", "cod_canton", "varchar"), ("PK FK", "fecha", "date"),
+                      ("PK FK", "servicio_id", "varchar"), ("", "n_emergencias", "int")]
 
-    _tabla(ax, 0.3, 5.3, 3.5, "DIM_CANTON", canton, "modelo", "224 filas · geografía vigente (sin SCD)")
-    _tabla(ax, 4.6, 5.9, 3.9, "FCT_EMERGENCIAS_CANTON_DIA", hecho, "datos",
-           "Grano: 1 fila = 1 cantón × 1 día (date spine con ceros)")
-    _tabla(ax, 9.1, 5.3, 3.75, "DIM_FECHA", fecha, "monitoreo", "2,191 filas · 2021-01-01 → 2026-12-31")
+    _tabla(ax, 0.25, 5.75, 3.45, "DIM_CANTON", canton, "modelo")
+    _tabla(ax, 0.25, 2.90, 3.45, "DIM_FECHA", fecha, "monitoreo")
+    _tabla(ax, 4.55, 6.0, 4.25, "FCT_EMERGENCIAS_CANTON_DIA", hecho_dia, "datos",
+           "Cantón × día · spine con ceros · entrada de la OBT")
+    _tabla(ax, 4.55, 2.95, 4.25, "FCT_EMERGENCIAS_CANTON_DIA_SERVICIO", hecho_servicio, "datos",
+           "Cantón × día × servicio · solo combinaciones observadas")
+    _tabla(ax, 9.55, 2.90, 3.15, "DIM_SERVICIO", servicio, "servicio")
 
-    _flecha(ax, (3.8, 4.6), (4.6, 4.6), "1 : N", estilo="-", color=TINTA, desplaz=(0, 0.05))
-    _flecha(ax, (9.1, 4.6), (8.5, 4.6), "1 : N", estilo="-", color=TINTA, desplaz=(0, 0.05))
+    for origen, destino in [
+        ((3.70, 5.27), (4.55, 5.27)), ((3.70, 4.99), (4.55, 2.20)),
+        ((3.70, 2.42), (4.55, 4.82)), ((3.70, 2.17), (4.55, 1.92)),
+        ((9.55, 2.16), (8.8, 2.16)),
+    ]:
+        _flecha(ax, origen, destino, estilo="-", color=TINTA)
 
-    ax.text(6.5, 1.45, "Histórico del PSet 2: 224 × 1,888 días = 422,912 filas (jul-2021 → ago-2026); "
-            "producción (PSet 4) agrega sep–oct 2026.\nLa OBT (Spark) une el hecho con ambas dimensiones y conserva el mismo grano.",
-            ha="center", va="center", fontsize=8.5, color=TINTA_2)
-    fig.suptitle("Modelo dimensional de la capa GOLD (star schema)", fontsize=12.5, fontweight="bold",
-                 y=0.98, color=TINTA)
+    ax.text(6.5, 0.35, "El hecho de servicio se reconcilia con los ocho conteos del hecho cantón-día.",
+            ha="center", va="center", fontsize=9, color=TINTA_2)
+    fig.suptitle("Modelo dimensional de la capa GOLD", fontsize=13, fontweight="bold", y=0.98, color=TINTA)
     salida = DOCS / "modelo_dimensional.png"
     fig.savefig(salida, dpi=170, bbox_inches="tight", facecolor="white")
     plt.close(fig)

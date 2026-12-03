@@ -14,70 +14,17 @@ El P90 **no** se calcula aquí: se calcula en la etapa de ML, solo con datos de 
   En el histórico modelado, 26,716 cantón-días (6.32%) tienen cero emergencias.
 - Solo cuentan las filas con `es_ubicacion_valida = true` (2,160 filas sin cantón no se pueden asignar).
 
-## Diagrama
+## Constelación de hechos
 
-```mermaid
-erDiagram
-    DIM_CANTON ||--o{ FCT_EMERGENCIAS_CANTON_DIA : "cod_canton"
-    DIM_FECHA  ||--o{ FCT_EMERGENCIAS_CANTON_DIA : "fecha"
+![Modelo dimensional de Gold](modelo_dimensional.png)
 
-    FCT_EMERGENCIAS_CANTON_DIA {
-        varchar cod_canton PK,FK
-        date    fecha PK,FK
-        int     n_emergencias "total del cantón-día (0 si no hubo)"
-        int     n_seguridad_ciudadana
-        int     n_gestion_sanitaria
-        int     n_transito_movilidad
-        int     n_servicios_municipales
-        int     n_gestion_siniestros
-        int     n_servicio_militar
-        int     n_gestion_riesgos
-        int     n_sin_servicio
-    }
-    DIM_CANTON {
-        varchar cod_canton PK "DPA INEC, 4 dígitos"
-        varchar canton
-        varchar cod_provincia
-        varchar provincia
-        varchar region "Costa, Sierra, Amazonía, Insular, No delimitada"
-        boolean es_zona_no_delimitada
-    }
-    DIM_FECHA {
-        date    fecha PK
-        int     anio
-        int     mes
-        varchar periodo "YYYY-MM"
-        int     dia_semana "1=lunes ... 7=domingo"
-        varchar nombre_dia
-        boolean es_fin_de_semana
-        boolean es_feriado
-        varchar nombre_feriado
-        boolean es_periodo_anomalo "2024-01"
-    }
-```
+`dim_canton` y `dim_fecha` se comparten entre dos hechos:
 
-Versión texto:
-```
-                 ┌────────────────────┐
-                 │     DIM_FECHA      │
-                 │ PK fecha           │
-                 │ anio, mes, periodo │
-                 │ dia_semana, finde  │
-                 │ es_feriado (seed)  │
-                 │ es_periodo_anomalo │
-                 └─────────┬──────────┘
-                           │ 1
-                           │
-                           │ N
-┌──────────────────┐   ┌───┴────────────────────────────┐
-│    DIM_CANTON    │ 1 │  FCT_EMERGENCIAS_CANTON_DIA    │
-│ PK cod_canton    ├───┤ PK (cod_canton, fecha)         │
-│ canton           │ N │ n_emergencias                  │
-│ provincia        │   │ n_<servicio> x 7, n_sin_servicio│
-│ region           │   └────────────────────────────────┘
-│ es_zona_no_delim.│
-└──────────────────┘
-```
+- **`fct_emergencias_canton_dia`** mantiene el grano cantón × día y los ceros del calendario. Spark lo usa para la OBT y el P90.
+- **`fct_emergencias_canton_dia_servicio`** agrupa los incidentes de Silver con ubicación válida en el grano cantón × día × servicio. Solo materializa combinaciones que tuvieron incidentes. Permite comparar servicios por provincia, región, fecha o feriado usando las dimensiones compartidas.
+- **`dim_servicio`** asigna una clave estable a siete servicios y a la categoría de servicio sin registrar. Un servicio nuevo sin correspondencia genera un fallo en el test de clave, para que se revise su incorporación.
+
+Para tasas por día con ceros por servicio, se usa el calendario del hecho cantón-día como base y se completa el servicio consultado con cero si no hay fila. En análisis de volumen, se suma `n_emergencias` directamente desde el hecho por servicio.
 
 ## Decisiones de diseño
 
@@ -87,7 +34,7 @@ Versión texto:
 | Date spine con ceros | solo los días con datos | Un día sin emergencias es un dato real (0), no un faltante. Los lags y el P90 lo necesitan. |
 | Clave `cod_canton` (código DPA natural) | nombre del cantón o surrogate key | Existen cantones homónimos, como BOLÍVAR y OLMEDO, en provincias distintas. El código DPA identifica cada cantón. El modelo utiliza geografía vigente, sin versionado histórico de la dimensión (SCD). |
 | Clave `fecha` (DATE) | `fecha_key` entero YYYYMMDD | Los joins en Spark son más simples y no hay que traducir claves. |
-| Servicios como **columnas** del hecho (7 + sin servicio) | `dim_servicio` con grain cantón-día-servicio | Los 7 servicios son un conjunto fijo. El modelo de ML consume 1 fila por cantón-día, y otra dimensión multiplicaría el hecho ×8 (≈3.4 M filas) sin cambiar el target. |
+| Hecho analítico por servicio | Una sola tabla ancha | La dimensión de servicio permite filtrar y agrupar categorías. Se materializan las combinaciones observadas y la OBT conserva el grano que requiere el modelo. |
 | `es_periodo_anomalo` en `dim_fecha` | columna en el hecho | Es un atributo del mes, no del cantón. |
 | Feriados nacionales como **seed** dbt (`feriados_ecuador.csv`) | API externa | Son pocas filas (~15 por año), cambian una vez al año y quedan versionadas en Git. Explican picos de demanda. |
 | Región derivada de `cod_provincia` | seed de provincias | Son 25 códigos fijos: un `CASE` basta. |
@@ -97,7 +44,7 @@ Versión texto:
 |---|---|---|---|
 | Cantón creado durante el periodo | La parroquia SEVILLA DON BOSCO figura en MORONA (1401, cód. 140157) desde 2021-07-01 hasta 2025-02-09 (11,019 filas, ~256/mes). Desde 2025-01-23 aparece como cantón 1413 (cód. 141350, 5,487 filas, ~274/mes). Es el único cantón que no aparece desde el inicio. | Silver reasigna las filas antiguas de esa parroquia al cantón 1413 mediante el seed `cantones_reasignados.csv` (**geografía vigente**). | Sin corrección, MORONA pierde ~12% de volumen en 2025, un quiebre artificial que alteraría su P90. Además, 1413 tendría ceros falsos antes de su creación o ningún histórico para ese periodo. La reasignación utiliza la parroquia registrada en la fuente; el volumen mensual similar antes y después respalda la continuidad de la serie. |
 
-Con esto, **los 224 cantones tienen datos desde 2021-07-01** y el spine es un producto cartesiano completo.
+Con esto, **los 224 cantones tienen datos desde 2021-07-01** y el spine es un producto cartesiano completo. La [cobertura verificable por unidad geográfica](resultados/cobertura_cantonal.csv) identifica el rango, los días con cero y los meses con incidentes.
 
 ## Conteos del histórico validado
 
@@ -112,7 +59,9 @@ Estos conteos corresponden a los meses de julio de 2021 a agosto de 2026.
 
 Los tests implementados validan `unique` + `not_null` en las PK de las dimensiones;
 unicidad de (cod_canton, fecha) en el hecho; `relationships` del hecho hacia ambas dimensiones;
-filas del hecho = cantones × días; suma del hecho = Silver válidas; suma de los servicios = `n_emergencias`.
+filas del hecho = cantones × días; suma del hecho = Silver válidas; suma de los servicios = `n_emergencias`. Para el hecho analítico también se comprueban la clave cantón × fecha × servicio, las relaciones con las tres dimensiones y la reconciliación de cada servicio contra el hecho diario.
+
+El corte al 31 de octubre de 2026 tiene 436.576 filas en el hecho diario y 1.163.705 en el hecho por servicio. Ambos suman 18.405.714 incidentes. Pasaron los 14 tests de dbt que se ejecutaron al construir los dos modelos nuevos. [Evidencia de Snowflake](evidencia/dbt_servicio.json)
 
 ## Variables construidas fuera de Gold
 

@@ -6,4 +6,4 @@ La verificación local usó una copia de la OBT y las dos fixtures del PSet 3, r
 
 Los CSV con sufijo `_local` identifican las corridas y eventos de esa verificación. El lote L20 emitió alertas altas a 3 y 7 días. La revisión manual posterior usó L21 ya etiquetado para comparar las versiones, llegó a la pausa y rechazó el candidato. El cambio temporal de alias en la demostración de rollback se hizo en el registro aislado y se revirtió. [Video](demo_pset4.mp4)
 
-Se ejecutaron de nuevo los notebooks 01, 02, 06 y 07. Los notebooks 03, 04, 05 y la reproducción del registro original conservan las salidas históricas del equipo. La retroalimentación docente de los tres PSets anteriores sigue pendiente de transcripción.
+Se ejecutaron de nuevo los notebooks 01, 02, 06 y 07. Los notebooks 03, 04, 05 y la reproducción del registro original conservan las salidas históricas del equipo. La retroalimentación de los PSets 1 y 2 está incorporada. Queda por recibir la del PSet 3. [Registro de cambios](../cambios.md)

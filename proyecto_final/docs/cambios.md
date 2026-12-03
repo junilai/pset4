@@ -5,16 +5,29 @@ Este archivo cumple la sección 10 del enunciado (puntos 4, 5 y 7): registra cad
 
 ## 1. Observaciones del profesor
 
-> **Pendiente del equipo.** Las observaciones escritas del profesor sobre los PSets 1, 2 y 3 todavía no se han
-> transcrito aquí. Cada integrante debe agregar las que recibió, con el cambio hecho y el archivo. No inventamos
-> observaciones: las filas marcadas *pendiente* se completan con el texto real de la retroalimentación.
+### PSet 1 · 89/100
 
-| PSet | Observación | Qué cambiamos | Archivo |
-|---|---|---|---|
-| 1 | *Pendiente: observación del profesor sobre el memo del PSet 1.* | *Pendiente* | *Pendiente* |
-| 1 | *Pendiente: observación del profesor sobre el pitch del PSet 1.* | *Pendiente* | *Pendiente* |
-| 2 | *Pendiente: observación del profesor sobre el PSet 2 (pipeline de datos).* | *Pendiente* | *Pendiente* |
-| 3 | *Pendiente: observación del profesor sobre el PSet 3 (experimentación y selección).* | *Pendiente* | *Pendiente* |
+| Criterio | Nota | Observación del docente | Corrección y evidencia |
+|---|---:|---|---|
+| Tres ideas y selección | 15/15 | Bien. | Se conserva la selección de ECU 911. [Memo del PSet 1](historial/PSet1_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf) |
+| Formulación de ciencia de datos | 18/20 | Unidad, target, horizontes, baseline y métricas bien definidos. El 0,70 era arbitrario y la métrica de negocio se acercaba demasiado a recall. | El PSet 3 fijó 0,14057 y 0,15664 con validación temporal y la restricción de precisión de la regla. El PSet 4 reporta omisiones, carga de revisión, comparación a igual presupuesto y un umbral de costo para el piloto. [Umbrales](../src/produccion.py) · [Validación operativa](validacion_operativa.md) |
+| Viabilidad técnica y datos | 13/15 | Fuente pública oficial, target reconstruible y grano manejable. Comprobar cobertura exacta por cantón y estabilidad del P90 en bajo volumen. | Se verificaron 224 unidades con 1.888 días por unidad y se comparó el P90 de 2023 y 2025 por estrato. En Q1, 63,0 % de los pares cantón × día de semana cambiaron su corte entero, con una mediana de un incidente. [Cobertura](resultados/cobertura_cantonal.csv) · [Estabilidad](resultados/estabilidad_p90.csv) |
+| Viabilidad de negocio | 10/15 | El proceso actual y la capacidad de actuar a t+3/t+7 son supuestos sin validación institucional. | El memo y la presentación distinguen resultados de simulación, línea base de referencia y supuestos. Queda por confirmar con responsables quién recibiría la alerta, qué decisión puede adelantar y con qué datos. [Validación operativa](validacion_operativa.md) |
+| Riesgos | 15/15 | Todos tienen verificación y respuesta. | Se conserva la matriz del memo y se documenta el riesgo operativo pendiente. |
+| Alcance y MVP | 10/10 | Bien acotado. | Se conserva el MVP de alertas con revisión humana. |
+| Pitch | 8/10 | Separar lo validado de lo supuesto. | La presentación del PSet 4 explicita la procedencia de los resultados, la regla de comparación y los requisitos del piloto. [Presentación](PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf) |
+
+### PSet 2 · Star schema 10/15
+
+El docente validó el grano cantón × día y los ceros del spine. Pidió una dimensión de servicio
+o parroquia que ampliara las perspectivas de análisis. Se agregó `dim_servicio` y el hecho
+`fct_emergencias_canton_dia_servicio` con grano cantón × día × servicio. Permite analizar
+volumen por servicio y región, y se reconcilia contra cada conteo del hecho diario que alimenta
+la OBT. [Modelos dbt](../dbt/models/gold/) · [Modelo dimensional](modelo_dimensional.md)
+
+### PSet 3
+
+Pendiente de recibir la retroalimentación del docente.
 
 ## 2. Decisiones actualizadas
 
@@ -43,7 +56,7 @@ simulada. Cada cambio está aplicado en todo el proyecto (código, memo, present
 
 | Cifra del pitch | Reemplazo (sección 9 del memo, `docs/evaluacion_resumen.csv`) | Dónde |
 |---|---|---|
-| Meta "≥ 10 % menos días no anticipados" | Resultado: −14.2 % (t+3) / −8.7 % (t+7) frente a la regla con 1.96× / 1.57× alertas; −1.06 % / −0.97 % a igual número de alertas; el modelo anticipa el 28.7 % / 23.8 % de los días de demanda alta (la regla, el 16.9 % / 16.5 %) | README, memo, presentación, nota en `notebooks/05_seleccion.ipynb` |
+| Meta "≥ 10 % menos días no anticipados" | Resultado: −14.2 % (t+3) / −8.7 % (t+7) frente a la regla con 1.96× / 1.57× alertas; −1.06 % / −0.97 % a igual número de alertas; el modelo anticipa el 28.7 % / 23.8 % de los días de demanda alta (la regla, el 16.9 % / 16.5 %) | README, memo, presentación y `notebooks/07_analisis_monitoreo.ipynb` |
 | Umbral "≥ 0.70" | 0.14057 / 0.15664 | README, memo, presentación |
 | "221 cantones" | 224 unidades geográficas | memo, presentación |
 

@@ -1,0 +1,11 @@
+{
+  "fecha_max": "2026-10-31",
+  "modelos_dbt": 2,
+  "pruebas_dbt_aprobadas": 14,
+  "errores_dbt": 0,
+  "dim_servicio_filas": 8,
+  "hecho_diario_filas": 436576,
+  "hecho_por_servicio_filas": 1163705,
+  "hecho_diario_suma": 18405714,
+  "hecho_por_servicio_suma": 18405714
+}

@@ -11,6 +11,7 @@ from typing import Callable
 
 import pandas as pd
 
+from src.io_snowflake import escribir_dataframe, leer_dataframe
 from src.reentrenar import DDL_REENTRENAMIENTOS, registrar_reentrenamiento_sf
 
 ESQUEMA = "ECU911.PRODUCCION"
@@ -49,18 +50,7 @@ class IOMonitoreo:
         self._conexion = conexion
 
     def consultar(self, sql: str, params: tuple = ()) -> pd.DataFrame:
-        con = self._conexion()
-        try:
-            cur = con.cursor()
-            cur.execute(sql, params)
-            df = cur.fetch_pandas_all()
-        finally:
-            con.close()
-        df.columns = [c.lower() for c in df.columns]
-        for c in ("fecha", "fecha_obj"):
-            if c in df:
-                df[c] = pd.to_datetime(df[c])
-        return df
+        return leer_dataframe(self._conexion, sql, params)
 
     def _ejecutar(self, sql: str, params: tuple = ()) -> None:
         con = self._conexion()
@@ -112,14 +102,12 @@ class IOMonitoreo:
 
     # --- escrituras idempotentes ------------------------------------------------------------------
     def _escribir(self, df: pd.DataFrame, tabla: str) -> None:
-        from snowflake.connector.pandas_tools import write_pandas
         out = df.copy()
         out.columns = [c.upper() for c in out.columns]
         con = self._conexion()
         try:
             # use_logical_type: sin él, el TS (TIMESTAMP_NTZ) se interpreta en otra unidad y queda en el año ~56 millones.
-            write_pandas(con, out, tabla, database="ECU911", schema="PRODUCCION", quote_identifiers=False,
-                         use_logical_type=True)
+            escribir_dataframe(con, out, tabla, use_logical_type=True)
         finally:
             con.close()
 

@@ -32,6 +32,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from src.io_snowflake import escribir_dataframe, leer_dataframe
 from src.datos import COLUMNAS_X
 from src.lotes import etiquetar_produccion
 from src.produccion import cargar_p90, regla_respaldo
@@ -159,18 +160,7 @@ class IOSnowflake:
         self._conexion = conexion
 
     def consultar(self, sql: str, params: tuple = ()) -> pd.DataFrame:
-        con = self._conexion()
-        try:
-            cur = con.cursor()
-            cur.execute(sql, params)
-            df = cur.fetch_pandas_all()
-        finally:
-            con.close()
-        df.columns = [c.lower() for c in df.columns]
-        for c in ("fecha", "fecha_obj"):
-            if c in df:
-                df[c] = pd.to_datetime(df[c])
-        return df
+        return leer_dataframe(self._conexion, sql, params)
 
     def leer_predicciones_resumen(self) -> pd.DataFrame:
         """Columnas lote_id, h, latencia_ms, respaldo, version_modelo de PREDICCIONES (solo lectura)."""
@@ -193,7 +183,6 @@ class IOSnowflake:
             con.close()
 
     def _escribir(self, df: pd.DataFrame, tabla: str) -> None:
-        from snowflake.connector.pandas_tools import write_pandas
         out = df.copy()
         for c in ("fecha", "fecha_obj"):
             if c in out:
@@ -203,8 +192,7 @@ class IOSnowflake:
         try:
             con.cursor().execute(f"CREATE TABLE IF NOT EXISTS {ESQUEMA}.{tabla} "
                                  f"({self._ddl(tabla)})")
-            write_pandas(con, out, tabla, database="ECU911", schema="PRODUCCION",
-                         quote_identifiers=False)
+            escribir_dataframe(con, out, tabla)
         finally:
             con.close()
 

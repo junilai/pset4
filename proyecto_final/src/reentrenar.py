@@ -601,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
         r = cfg.get("reentrenamiento", {})
         version = reentrenar(a.h, a.motivo, lote_disparo=a.lote, peso_recientes=float(r.get("peso_recientes", 3.0)),
                              n_recientes=int(r.get("n_recientes", 8)))
-        Path(a.salida).write_text(version)
+        Path(a.salida).write_text(version, encoding="utf-8")
         print(f"challenger {nombre_modelo(a.h)} v{version} (motivo: {a.motivo})")
         _salida(version=version)
     elif a.cmd == "evaluar":

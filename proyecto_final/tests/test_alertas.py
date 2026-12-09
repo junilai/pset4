@@ -29,7 +29,7 @@ def test_config_trae_umbrales_y_cv_del_pset3():
         f = cv[(cv["h"] == h) & (cv["modelo"] == "HistGradientBoosting")].iloc[0]
         assert CONFIG["concepto"]["cv"][h]["media"] == pytest.approx(f["pr_auc_tuned"])
         assert CONFIG["concepto"]["cv"][h]["desv"] == pytest.approx(f["std_tuned"])
-    assert yaml.safe_load(open(RAIZ / "monitoreo" / "config_alertas.yml"))["sistema"]["tasa_5xx_max"] == 0.01
+    assert yaml.safe_load((RAIZ / "monitoreo" / "config_alertas.yml").read_text(encoding="utf-8"))["sistema"]["tasa_5xx_max"] == 0.01
 
 
 def test_alerta_dispara_solo_sobre_umbral():

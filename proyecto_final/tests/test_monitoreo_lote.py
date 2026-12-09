@@ -103,15 +103,15 @@ def test_flow_monitoreo_es_valido_y_lo_llama_produccion_lotes():
 
     import yaml
     raiz = Path(__file__).resolve().parents[1]
-    flow = yaml.safe_load((raiz / "kestra" / "monitoreo.yml").read_text())
-    prod = yaml.safe_load((raiz / "kestra" / "produccion_lotes.yml").read_text())
+    flow = yaml.safe_load((raiz / "kestra" / "monitoreo.yml").read_text(encoding="utf-8"))
+    prod = yaml.safe_load((raiz / "kestra" / "produccion_lotes.yml").read_text(encoding="utf-8"))
     sub = next(t for t in prod["tasks"] if t["type"].endswith("Subflow"))
     assert (flow["id"], flow["namespace"]) == (sub["flowId"], sub["namespace"])
     assert flow["inputs"][0]["id"] == "lote_id" == list(sub["inputs"])[0]
     assert "monitoreo/**" in flow["tasks"][0]["namespaceFiles"]["include"]
-    deploy = (raiz / "kestra" / "deploy_flows.sh").read_text()
+    deploy = (raiz / "kestra" / "deploy_flows.sh").read_text(encoding="utf-8")
     assert "/monitoreo/*.py" in deploy and "config_alertas.yml" in deploy and "referencia_t*.parquet" in deploy
-    assert "./monitoreo:/monitoreo:ro" in (raiz / "docker-compose.yml").read_text()
+    assert "./monitoreo:/monitoreo:ro" in (raiz / "docker-compose.yml").read_text(encoding="utf-8")
 
 
 def test_asegurar_tablas_crea_evaluacion_antes_del_primer_lote_maduro():

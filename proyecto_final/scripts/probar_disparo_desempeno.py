@@ -86,7 +86,7 @@ def main() -> None:
             "reentrenamiento": hijo,
         }
         EVIDENCIA.parent.mkdir(parents=True, exist_ok=True)
-        EVIDENCIA.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n")
+        EVIDENCIA.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(resultado["motivo_disparo"], flush=True)
         limite = monotonic() + 300
         while monotonic() < limite:
@@ -101,7 +101,7 @@ def main() -> None:
                 resultado["comparacion"] = next(
                     t["outputs"]["vars"] for t in ejecucion["taskRunList"] if t["taskId"] == "reentrenar_evaluar"
                 )
-                EVIDENCIA.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n")
+                EVIDENCIA.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 return
             sleep(4)
         raise TimeoutError(f"No se observó la pausa de {hijo} en cinco minutos")

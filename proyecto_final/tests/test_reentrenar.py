@@ -196,14 +196,14 @@ def test_umbrales_disparo_leen_config_y_fallan_si_falta_negocio():
 
 
 def test_config_real_tiene_bloque_reentrenamiento():
-    cfg = yaml.safe_load((RAIZ / "monitoreo" / "config_alertas.yml").read_text())
+    cfg = yaml.safe_load((RAIZ / "monitoreo" / "config_alertas.yml").read_text(encoding="utf-8"))
     r = cfg["reentrenamiento"]
     assert r["n_consecutivos"] == 2 and r["cada_k_lotes"] == 8
     assert set(r["negocio"]) == {3, 7}
 
 
 def test_actualizar_config_negocio_conserva_comentarios():
-    texto = (RAIZ / "monitoreo" / "config_alertas.yml").read_text()
+    texto = (RAIZ / "monitoreo" / "config_alertas.yml").read_text(encoding="utf-8")
     nuevo = actualizar_config_negocio(texto, {3: (0.41, 0.07), 7: (0.39, 0.06)})
     cfg = yaml.safe_load(nuevo)
     assert cfg["reentrenamiento"]["negocio"][3] == {"tasa_fn_media": 0.41, "tasa_fn_desv": 0.07}
@@ -398,7 +398,7 @@ def _tareas(tareas):
 
 
 def test_flow_reentrenamiento_pausa_antes_de_promover():
-    flow = yaml.safe_load((RAIZ / "kestra" / "reentrenamiento.yml").read_text())
+    flow = yaml.safe_load((RAIZ / "kestra" / "reentrenamiento.yml").read_text(encoding="utf-8"))
     assert (flow["namespace"], flow["id"]) == ("ecu911", "reentrenamiento")
     assert {i["id"] for i in flow["inputs"]} >= {"h", "motivo"}
     ids = [t["id"] for t in flow["tasks"]]
@@ -419,7 +419,7 @@ def test_flow_reentrenamiento_pausa_antes_de_promover():
 
 
 def test_monitoreo_lanza_reentrenamiento_sin_esperar():
-    flow = yaml.safe_load((RAIZ / "kestra" / "monitoreo.yml").read_text())
+    flow = yaml.safe_load((RAIZ / "kestra" / "monitoreo.yml").read_text(encoding="utf-8"))
     subs = [t for t in _tareas(flow["tasks"]) if t["type"].endswith("Subflow")]
     assert {s["inputs"]["h"] for s in subs} == {3, 7}
     for s in subs:
@@ -477,5 +477,5 @@ def test_desv_cv_negocio_lee_oof_de_la_corrida_de_tuning_del_champion():
     media, desv = desv_cv_negocio(3, cliente=FakeCliente(), descargar=lambda r: pedidos.append(r) or oof)
     assert pedidos == ["run-tuning"]
     assert (media, desv) == pytest.approx((0.125, desv_negocio_desde_oof(oof, UMBRALES[3])))
-    nuevo = actualizar_config_negocio((RAIZ / "monitoreo" / "config_alertas.yml").read_text(), {3: (1, 2), 7: (3, 4)})
+    nuevo = actualizar_config_negocio((RAIZ / "monitoreo" / "config_alertas.yml").read_text(encoding="utf-8"), {3: (1, 2), 7: (3, 4)})
     assert "PENDIENTE: scripts" not in nuevo.split("negocio:")[-1].split("\n# ---")[0]

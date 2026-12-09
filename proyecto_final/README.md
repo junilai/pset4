@@ -35,7 +35,7 @@ La simulación histórica de 36 lotes, de marzo a octubre de 2026, evitó 14,2 %
 | `notebooks/06_simulacion_produccion.ipynb`, `07_analisis_monitoreo.ipynb` | resultados de la simulación; monitoreo, ética y resultado de negocio |
 | `notebooks/pset3/06_reproduccion.ipynb` | reproducción del PSet 3 (carga `@champion` y reproduce la métrica) |
 | `scripts/` | exportaciones, carga de lotes, demostraciones y diagramas (ver abajo) |
-| `tests/` | pytest (205 pruebas): contrato, modelo, comportamiento, respaldo, monitoreo, reentrenamiento… |
+| `tests/` | pytest (207 pruebas): contrato, modelo, comportamiento, respaldo, monitoreo, reentrenamiento… |
 | `docs/` | evidencia en CSV, figuras, memo, presentación, `cambios.md`, `guion_video.md`, `historial/` |
 
 Los workflows de entrega están en [`proyecto_final/.github/workflows/`](.github/workflows/).
@@ -127,13 +127,26 @@ docker compose --profile todo up -d      # todo a la vez (demo; Docker con ~5 GB
 ```bash
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt     # completo (notebooks del PSet 3 incluidos)
-REGISTRO=archivo .venv/bin/python -m pytest                       # 205 pruebas, sin Snowflake ni MLflow
+REGISTRO=archivo .venv/bin/python -m pytest                       # 207 pruebas, sin Snowflake ni MLflow
 ```
 
 Para replicar el CI basta `requirements-ci.txt` (sin torch/timesfm). Las pruebas cubren: contrato de la API
 (válida → 200; faltante, tipo incorrecto, categoría desconocida y lista mixta → 422 con el campo/índice), el modelo
 exportado en `tests/fixtures/` reproduce su PR-AUC en una muestra fija de 5,000 filas, reglas de comportamiento,
 respaldo, alias movido en caliente, Snowflake caído al registrar, lotes sin target, monitoreo y reentrenamiento.
+
+En Windows (PowerShell):
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\pip install -r requirements-ci.txt
+$env:REGISTRO = "archivo"; .venv\Scripts\python -m pytest     # 205 pasan y 2 se omiten
+```
+
+La reproducción exacta de la PR-AUC (tolerancia 1e-6) solo corre en Linux, la plataforma de CI y de la imagen
+de la API. En otros sistemas operativos corre la misma prueba con tolerancia 2e-3: la `libm` de Windows calcula
+`mes_obj_sin` con 1 ulp de diferencia y el árbol tiene umbrales entre meses que comparten seno (ver
+`docs/cambios.md`, sección 6).
 
 ## 4. Reproducir desde cero, en orden
 

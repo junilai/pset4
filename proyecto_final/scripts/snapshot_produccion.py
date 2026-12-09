@@ -80,7 +80,7 @@ def main() -> None:
     ref = datos.RUTA_SNAPSHOT
     if ref.exists():
         meta["comparacion_pset3_mar_ago"] = comparar(df, ref)
-    META.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    META.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(meta, indent=2, ensure_ascii=False))
 
 

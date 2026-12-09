@@ -201,7 +201,7 @@ def test_registro_falla_no_rompe_respuesta(p90, tmp_path):
     c, _, _ = cliente(p90, registro=reg)
     r = c.post("/predecir", json=cuerpo(2))
     assert r.status_code == 200
-    lineas = [json.loads(x) for x in archivo.read_text().splitlines()]
+    lineas = [json.loads(x) for x in archivo.read_text(encoding="utf-8").splitlines()]
     assert len(lineas) == 2 and lineas[0]["lote_id"] == "L1"
 
 
@@ -221,7 +221,7 @@ def test_solicitudes_incluidas_4xx_van_al_log_de_sistema(p90, tmp_path):
     c, _, _ = cliente(p90, tmp=tmp_path)
     c.post("/predecir", json=cuerpo())
     c.post("/predecir", json=cuerpo(cod_canton="9999"))
-    filas = [json.loads(x) for x in (tmp_path / "sistema.jsonl").read_text().splitlines()]
+    filas = [json.loads(x) for x in (tmp_path / "sistema.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [f["status"] for f in filas] == [200, 422]
     assert filas[0]["n"] == 1 and filas[0]["latencia_ms"] >= 0
 
@@ -348,7 +348,7 @@ def test_log_de_sistema_lleva_lote_y_horizonte_tambien_en_422(p90, tmp_path):
     c, _, _ = cliente(p90, tmp=tmp_path)
     c.post("/predecir", json=cuerpo(h=7))
     c.post("/predecir", json=cuerpo(cod_canton="9999"))  # 422: el lote debe quedar registrado
-    filas = [json.loads(x) for x in (tmp_path / "sistema.jsonl").read_text().splitlines()]
+    filas = [json.loads(x) for x in (tmp_path / "sistema.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [(f["status"], f["lote_id"], f["horizonte"]) for f in filas] == [(200, "L1", 7), (422, "L1", 3)]
 
 

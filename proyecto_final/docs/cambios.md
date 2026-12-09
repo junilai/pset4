@@ -88,3 +88,17 @@ Las celdas de `01_eda.ipynb` a `05_seleccion.ipynb` son las del commit `901e96a`
 `FelipeRodriguez04/pset_3`. El notebook de reproducción original está en `notebooks/pset3/`
 y resuelve la raíz del proyecto desde su nueva ubicación. Los resultados de negocio
 del PSet 4 están en el notebook 07, el memo y la presentación.
+
+## 6. Revisión de portabilidad (rama `santo`)
+
+Se ejecutaron las 207 pruebas en Windows 11 (Python 3.12) y en un contenedor Linux con Python 3.11, igual que en CI.
+
+| Hallazgo | Cambio | Archivo |
+|---|---|---|
+| En Windows fallaban 4 pruebas porque se leían YAML y JSON con la codificación del sistema (cp1252) y no con UTF-8 (`UnicodeDecodeError` en `config_alertas.yml`). | Toda lectura y escritura de texto declara `encoding="utf-8"`. | `src/experimento.py`, `src/reentrenar.py`, `scripts/probar_disparo_desempeno.py`, `scripts/snapshot_produccion.py`, `tests/test_alertas.py`, `tests/test_api_operacion.py`, `tests/test_modelo.py`, `tests/test_monitoreo_lote.py`, `tests/test_reentrenar.py` |
+| La PR-AUC del fixture no se reproducía en Windows: 0.21353 frente a 0.21326 registrados (t+7). Las features coinciden salvo `mes_obj_sin`, que difiere en 1 ulp porque la `libm` es distinta. Meses distintos comparten seno (enero y mayo = 0.5) y el árbol aprendió umbrales que separan esos valores casi iguales. Cambian el 9 % (t+3) y el 18 % (t+7) de las predicciones de la muestra; la PR-AUC se mueve menos de 1e-3. En Linux la reproducción es exacta. | La prueba exacta (1e-6) corre solo en Linux, la plataforma de CI y de la API. Se agregó la misma comprobación para cualquier sistema operativo con tolerancia 2e-3. El modelo no se reentrenó para no invalidar la evidencia de la simulación. | `tests/test_modelo.py`, `README.md` |
+
+**Siguiente paso recomendado:** en el próximo reentrenamiento, redondear la salida de `_seno_coseno`
+(`src/pipeline.py`) a 10 decimales. Así meses que comparten seno caen en el mismo valor y el modelo deja de
+depender del sistema operativo. Hoy el modelo se sirve siempre desde la imagen Linux, así que en producción no
+hay diferencia.

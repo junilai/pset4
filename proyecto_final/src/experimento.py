@@ -209,7 +209,7 @@ def registrar_corrida(nombre: str, fase: str, familia: str, h: int, params: dict
                 mlflow.log_artifact(str(p))
             for nombre_art, df in (artefactos or {}).items():
                 p = Path(d) / nombre_art
-                df.to_csv(p, index=False) if nombre_art.endswith(".csv") else p.write_text(str(df))
+                df.to_csv(p, index=False) if nombre_art.endswith(".csv") else p.write_text(str(df), encoding="utf-8")
                 mlflow.log_artifact(str(p))
         if pipeline is not None:
             # enteros como double en la firma: admite nulos al servir y MLflow convierte int -> double

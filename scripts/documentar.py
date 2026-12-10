@@ -49,10 +49,12 @@ def dibujar(datos):
     ax.bar(x-.23, [r["desempeno.fn_modelo"] for r in datos], width=.22, label="Modelo", color=TEAL)
     ax.bar(x, [r["desempeno.fn_baseline"] for r in datos], width=.22, label="Regla estacional", color=GOLD)
     ax.bar(x+.23, [r["desempeno.fn_no_actuar"] for r in datos], width=.22, label="Sin alertas", color="#7894A1")
+    ax.plot(x, [r["desempeno.fn_modelo_cupo"] for r in datos], marker="D", markersize=4, linestyle=":",
+            color=INK, label="Modelo con cupo igual", zorder=4)
     ax.set_xticks(x, [*lotes[:-1], "L09\nPrueba de estrés"])
     ax.set_ylabel("Picos sin aviso")
     ax.set_ylim(0, max(r["desempeno.fn_no_actuar"] for r in datos)*1.16)
-    ax.legend(loc="upper left", ncol=3, frameon=False)
+    ax.legend(loc="upper left", ncol=2, frameon=False)
     ax.grid(axis="y", alpha=.22)
     ax.set_axisbelow(True)
     fig.savefig(OUT/"negocio.png", dpi=190, facecolor="white")
@@ -168,10 +170,13 @@ def mediciones():
     pd.DataFrame(grupos).to_csv(OUT/"subgrupos_naturales.csv",index=False)
     cols = ["fn_modelo","fn_baseline","fn_no_actuar","fp_modelo","fp_baseline"]
     totales = {c:int(m.loc[~m.inducido,"desempeno."+c].sum()) for c in cols}
-    a = pd.read_csv(OUT/"reentrenamientos.csv").iloc[-1].to_dict()
-    for k in ("comparacion_champion","comparacion_challenger","regla"):
-        a[k] = json.loads(a[k])
-    return m.to_dict("records"), totales, grupos, a
+    estres = json.loads((OUT / "evidencia/kestra_estres_desempeno.json").read_text(encoding="utf-8"))
+    return m.to_dict("records"), totales, grupos, estres["decision"]
+
+
+def cupo_natural():
+    semana = pd.read_csv(OUT / "presupuesto_semanal.csv")
+    return semana.loc[semana.escenario.eq("natural"), ["alertas_regla", "fn_regla", "fn_modelo_cupo"]].sum()
 
 
 def memo(lotes,b,grupos,r):
@@ -186,6 +191,7 @@ def memo(lotes,b,grupos,r):
     red = 1-b["fn_modelo"]/b["fn_baseline"]
     excess = b["fp_modelo"]-b["fp_baseline"]
     perdido = b["fn_baseline"]-b["fn_modelo"]
+    cupo = cupo_natural()
     fixture = json.loads(Path("tests/fixtures/metrica.json").read_text())
     evid = json.loads((OUT/"evidencia/api_rollback.json").read_text(encoding="utf-8"))
     apa = evid["valida"]
@@ -264,12 +270,14 @@ def memo(lotes,b,grupos,r):
     page("Versiones, reentrenamiento y rollback",[
       p("El nuevo modelo reutiliza la preparación y los hiperparámetros del champion. Se ajusta en 730 días anteriores al lote, solo con etiquetas maduras, y calibra el umbral en dos pliegues purgados. La comparación excluye cualquier fecha usada en entrenamiento."),
       p("La propuesta supera el criterio cuando disminuye las omisiones en más de una desviación del diferencial medido en tres ventanas temporales pareadas, alcanza la meta del 10% sobre la regla, conserva margen de PR-AUC de PSet 3 y mejora o mantiene la precisión del modelo de referencia con piso del 20%."),
-      tabla([["Medida L09","Champion","Challenger"],["Falsos negativos",r["comparacion_champion"]["fn"],r["comparacion_challenger"]["fn"]],
+      tabla([["Medida E02","Champion","Challenger"],["Falsos negativos",r["comparacion_champion"]["fn"],r["comparacion_challenger"]["fn"]],
              ["Falsos positivos",r["comparacion_champion"]["fp"],r["comparacion_challenger"]["fp"]],
              ["Precisión",pct(r["comparacion_champion"]["precision"]),pct(r["comparacion_challenger"]["precision"])],
              ["PR-AUC",dec(r["comparacion_champion"]["pr_auc"]),dec(r["comparacion_challenger"]["pr_auc"])]],[224,130,130]),
       Spacer(1,10),
-      p(f"Run de reentrenamiento {r['run_id']}. Quedó {r['estado']}. Mejoró precisión y redujo avisos equivocados, con 150 omisiones adicionales frente al champion. El diferencial de omisiones fue {pct(r['regla']['mejora_fn'])}, por debajo del margen {pct(r['regla']['margen_pareado'])}."),
+      p(f"Dos lotes inducidos consecutivos bajaron del piso de precisión. El segundo disparó Kestra por desempeño. "
+        f"El run {r['run_id']} quedó {r['estado']} tras la pausa. La brecha de omisiones fue "
+        f"{pct(r['regla']['mejora_fn'])}, por debajo del margen {pct(r['regla']['margen_pareado'])}."),
       p(f"El registro local aislado verificó /modelo al pasar de la versión {evid['antes']['version']} a la "
         f"{evid['version_temporal']['version']} y regresar a la {evid['rollback']['version']}, sin construir otra imagen. "
         "La promoción normal exige evidencia y aprobación humana en Kestra.")
@@ -308,7 +316,11 @@ def memo(lotes,b,grupos,r):
       Spacer(1,10),
       p(f"En las ventanas naturales, actuar sobre las alertas habría detectado {entero(perdido)} picos adicionales frente a la regla y generado "
         f"{entero(excess)} falsos positivos adicionales. Son {dec(excess/perdido,1)} falsas alarmas extra por cada pico adicional detectado. "
-        "La decisión vale la pena como piloto si el equipo puede revisar ese volumen. L09 es un ensayo de tolerancia y queda fuera del cálculo principal.")
+        "L09 es un ensayo de tolerancia y queda fuera del cálculo principal."),
+      h("Igual capacidad por semana"),
+      p(f"Con {entero(cupo.alertas_regla)} avisos por método, las omisiones pasaron de {entero(cupo.fn_regla)} a "
+        f"{entero(cupo.fn_modelo_cupo)} ({pct(1 - cupo.fn_modelo_cupo / cupo.fn_regla)} menos). "
+        "Cada semana se ordena por probabilidad sin consultar etiquetas. El tablero y el anexo semanal documentan el costo y la cobertura.")
     ])
     pagina10 = [
       h("Interpretar la causa antes de modificar el modelo"),
@@ -319,14 +331,14 @@ def memo(lotes,b,grupos,r):
         [96,104,284]), Spacer(1,10),
       h("Límites de la evidencia"),
       p("La reconstrucción usó la OBT local y un registro independiente. El archivo tiene distinto hash del snapshot del equipo. Los indicadores son retrospectivos y no miden tiempos de atención ni refuerzo ejecutado. La latencia batch por fila amortiza el costo del bloque. Las tasas HTTP quedan sin valor cuando no hubo tráfico para esa fecha."),
-      p("Quedan pendientes una ejecución Snowflake con credenciales autorizadas y la verificación con el registro original. El despliegue de producción requiere integrar a main con CI en verde. Para pasar a piloto, conviene acordar el presupuesto de falsos positivos, validar el feed diario y medir el tiempo de respuesta por región."),
+      p("Linux reprodujo la PR-AUC de las dos muestras originales del PSet 3. En la ventana común sobre OBT local, el original y la réplica t+3 evitaron 35 y 34 omisiones a cupo fijo. Queda pendiente repetir el recorrido con Snowflake y el registro remoto autorizados. Antes de un piloto conviene acordar el cupo y verificar cobertura regional."),
       h("Demostración y anexos"),
     ]
     if (OUT/"evidencia/demo_local.mp4").is_file():
         pagina10.append(p('Demostración local en <link href="https://github.com/junilai/pset4/blob/juandi/docs/evidencia/demo_local.mp4" color="#007E68"><u>la rama juandi de GitHub</u></link>. La copia también está en docs/evidencia/demo_local.mp4. La demostración de ingesta cloud requiere la cuenta del equipo.'))
     else:
         pagina10.append(p('Guion de grabación: <link href="demo.md" color="#007E68"><u>docs/demo.md</u></link>. Incluye el orden de demostración hasta siete minutos.'))
-    pagina10.append(p("Anexos probatorios en docs/historial. Incluyen memos PSet 1 a 3, pitch inicial, CSV de auditoría, registro de cambios y evidencia de la API."))
+    pagina10.append(p("Anexos probatorios en docs/historial y docs/mejoras.md. Incluyen los memos de PSet 1 a 3, el detalle por semana y las pruebas de API, deriva y reentrenamiento."))
     page("Límites, acciones y siguientes pasos", pagina10)
     d = SimpleDocTemplate(str(OUT/f"PSet4_memo_{TEAM}.pdf"),pagesize=A4,leftMargin=52,rightMargin=52,
                           topMargin=45,bottomMargin=56,title="ECU 911 | PSet 4 | Documento técnico")
@@ -336,6 +348,7 @@ def presentacion(lotes,b,grupos,r):
     path = OUT/f"PSet4_presentacion_{TEAM}.pdf"
     c = canvas.Canvas(str(path),pagesize=(960,540),pageCompression=1)
     c.setTitle("Anticipar picos de demanda | ECU 911")
+    cupo = cupo_natural()
     w,h = 960,540
     red = 1-b["fn_modelo"]/b["fn_baseline"]
     extra = b["fp_modelo"]-b["fp_baseline"]
@@ -418,11 +431,11 @@ def presentacion(lotes,b,grupos,r):
     c.showPage()
 
     base(7,"Capacidad","Una alerta adicional también consume tiempo",
-         "La productividad del supervisor depende de cuántas alarmas debe revisar para encontrar un pico adicional.",
+         "Con igual cupo se puede comparar el beneficio sin aumentar el trabajo de revisión.",
          "Fuente: ECU 911, sumas de los ocho lotes naturales")
-    value(48,340,dec(extra / picos,1),"Falsos positivos extra por pico adicional detectado",350)
-    block("Prueba propuesta",520,339,379,26,TEAL,True)
-    block("Acordar un presupuesto de avisos por turno y medir cuántas revisiones terminan en coordinación útil.",520,290,379,23)
+    value(48,340,entero(cupo.fn_regla - cupo.fn_modelo_cupo),"Picos adicionales anticipados con igual cupo",350)
+    block(f"{entero(cupo.alertas_regla)} alertas por método",520,339,379,26,TEAL,True)
+    block(f"Sin cupo fijo, el modelo anticipó {entero(picos)} picos adicionales y añadió {entero(extra)} falsas alarmas.",520,290,379,23)
     c.showPage()
 
     base(8,"Vigilancia","Un cambio de entradas disparó la alerta",
@@ -435,7 +448,7 @@ def presentacion(lotes,b,grupos,r):
 
     base(9,"Control de cambios","El equipo conservó la versión activa",
          "La versión nueva redujo avisos equivocados, pero omitió más días de alta demanda en el mismo lote.",
-         "Fuente: ECU 911, comparación de versiones sobre L09. Evidencia de replay local.")
+         "Fuente: ECU 911, lote E02. Reentrenamiento por desempeño verificado en Kestra.")
     value(48,341,entero(r["comparacion_champion"]["fn"]),"Omisiones de la versión activa",345)
     value(514,341,entero(r["comparacion_challenger"]["fn"]),"Omisiones de la versión candidata",345)
     block("La decisión incorpora omisiones, carga de revisión y aprobación humana.",48,136,867,23,INK,True)

@@ -1,0 +1,43 @@
+id: produccion_estres
+namespace: ecu911
+description: Prueba aislada de dos lotes con deriva y deterioro de la métrica.
+concurrency:
+  limit: 1
+  behavior: CANCEL
+tasks:
+  - id: lotes_estres
+    type: io.kestra.plugin.core.flow.ForEach
+    concurrencyLimit: 1
+    values:
+      - {id: E01, desde: "2026-07-19", hasta: "2026-08-06", madura: "2026-08-09"}
+      - {id: E02, desde: "2026-08-07", hasta: "2026-08-25", madura: "2026-08-28"}
+    tasks:
+      - id: generar_estres
+        type: io.kestra.plugin.core.http.Request
+        uri: http://api:8000/interno/lote
+        method: POST
+        contentType: application/json
+        headers:
+          Authorization: "Bearer {{ envs.worker_token }}"
+        body: |
+          {"lote":{{ fromJson(taskrun.value).id | toJson }},"desde":{{ fromJson(taskrun.value).desde | toJson }},"hasta":{{ fromJson(taskrun.value).hasta | toJson }},"inducir":true}
+        options:
+          readTimeout: PT3M
+      - id: revisar_sin_etiqueta
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: monitoreo
+        wait: true
+        transmitFailed: true
+        inputs:
+          lote: "{{ fromJson(taskrun.value).id }}"
+          observado: "{{ fromJson(taskrun.value).hasta }}"
+      - id: revisar_maduro
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: monitoreo
+        wait: true
+        transmitFailed: true
+        inputs:
+          lote: "{{ fromJson(taskrun.value).id }}"
+          observado: "{{ fromJson(taskrun.value).madura }}"

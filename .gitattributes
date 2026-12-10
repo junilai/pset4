@@ -9,4 +9,7 @@
 *.pdf binary
 *.png binary
 *.pkl binary
+*.parquet binary
 *.mp4 binary
+tests/fixtures/pset3_original/** -text
+tests/fixtures/pset3_original/procedencia.json text eol=lf

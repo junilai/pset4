@@ -1,0 +1,28 @@
+{
+  "sha256_obt_local_evaluacion": "4f2c2c024d1eb5eb2d9a7ee37ffd8a32a781448043aa13278006c3f323e8137a",
+  "fecha_corte_obt_local": "2026-09-30",
+  "p90_local_con_objetivos_hasta": "2026-02-28",
+  "tolerancia_muestras": 1e-06,
+  "muestras_originales": {
+    "3": {
+      "pr_auc_muestra": 0.25747027218178176,
+      "run_id": "8ef2ae5e31c94cdd856e635b91acf08f",
+      "version": "1",
+      "filas": 5000,
+      "prevalencia": 0.0784,
+      "umbral": 0.14057,
+      "sha256_modelo": "4b998d74ab7a579dab812df1eaa56a74ef8deea0b46448f1b27f73e1b40565d5",
+      "pr_auc_observada": 0.25747027218178176
+    },
+    "7": {
+      "pr_auc_muestra": 0.21325616563661484,
+      "run_id": "08a437000d7a4e0ba1d84d8f16d784ab",
+      "version": "1",
+      "filas": 5000,
+      "prevalencia": 0.0786,
+      "umbral": 0.15664,
+      "sha256_modelo": "f1f15dfe2b8a6ae70250448f367de4c6b1ba25beb52123a78ea09837d7d4cb95",
+      "pr_auc_observada": 0.21325616563661484
+    }
+  }
+}

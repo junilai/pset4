@@ -6,18 +6,17 @@ from uuid import NAMESPACE_URL, uuid5
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score
 
 from api.esquemas import Solicitud
 from api.inferencia import puntuar
 from monitoreo.alertas import evaluar
 from monitoreo.deriva import comparar
 from src.datos import COLUMNAS_X, construir_tabla_modelado
+from src.metricas_operativas import resumen
 from src.politica import HORIZONTE, INICIO_REPLAY
 from src.preparar import cargar, sha_archivo
 
 TRES = timedelta(days=HORIZONTE)
-ALERTA = "revisar_refuerzo_preventivo"
 
 
 def plan_replay():
@@ -26,6 +25,12 @@ def plan_replay():
         primero = comienzo + timedelta(days=20 * i)
         ultimo = primero + timedelta(days=19 if i < 8 else 17)
         yield (f"L{i+1:02d}", primero, ultimo, i == 8)
+
+
+def plan_estres():
+    """Ensayo separado, con dos lotes consecutivos de 19 días sobre el mismo snapshot."""
+    yield "E01", date(2026, 7, 19), date(2026, 8, 6), True
+    yield "E02", date(2026, 8, 7), date(2026, 8, 25), True
 
 
 class Simulacion:
@@ -54,6 +59,9 @@ class Simulacion:
             ):
                 raise ValueError("El identificador de lote ya corresponde a otro intervalo")
             return guardado
+        if any((r["lote"] in {"E01", "E02"}) != (lote in {"E01", "E02"})
+               for r in self.db.leer("control") if "lote" in r):
+            raise ValueError("Separe los lotes de estrés del registro operativo")
         if primero > ultimo or (ultimo - primero).days >= 31:
             raise ValueError("El lote debe comprender entre 1 y 31 días")
         if primero <= date.fromisoformat(self.perfil["manifest"]["train_end"]):
@@ -123,23 +131,29 @@ class Simulacion:
                 maduras.append(p)
         else:
             maduras = []
-        desempeno = resumen(maduras)
+        completo = maduro and len(maduras) == len(filas)
+        desempeno = resumen(maduras) if completo else resumen([])
         scores = [f["probabilidad"] for f in filas if f["probabilidad"] is not None]
         bins = np.histogram(scores, bins=np.linspace(0, 1, 11))[0].tolist()
         http = [r for r in self.db.leer("http") if meta["desde"] <= r["fecha"] <= meta["hasta"]]
         latencias = [p["latencia_ms"] for p in filas]
+        latencias_http = [r["latencia_ms"] for r in http if r.get("latencia_ms") is not None]
         errores = sum(r["status"] >= 500 for r in http)
         sistema = {"volumen": len(filas), "p50_ms": float(np.median(latencias)),
                    "p95_ms": float(np.percentile(latencias, 95)), "solicitudes_http": len(http),
+                   "http_p50_ms": float(np.median(latencias_http)) if latencias_http else None,
+                   "http_p95_ms": float(np.percentile(latencias_http, 95)) if latencias_http else None,
                    "tasa_4xx": sum(400 <= r["status"] < 500 for r in http) / len(http) if http else None,
                    "tasa_5xx": errores / len(http) if http else None,
                    "tasa_respaldo": sum(p["respaldo"] for p in filas) / len(filas)}
         anteriores = sorted((m for m in self.db.leer("monitoreo") if m["maduro"] and m["hasta"] < meta["desde"]),
                             key=lambda m: m["hasta"])
-        completo = maduro and len(maduras) == len(filas)
-        diagnostico, caida, gatillo, alertas = evaluar(lote, deriva, desempeno if completo else {}, sistema, anteriores)
+        diagnostico, caida, gatillo, alertas = evaluar(
+            lote, deriva, desempeno, sistema, anteriores,
+            cierre_anterior=(date.fromisoformat(meta["desde"]) - timedelta(days=1)).isoformat(),
+            referencia_positivos=self.perfil.get("prevalencia_train"))
         regiones = {r: resumen([p for p in maduras if p["entradas"]["region"] == r])
-                    for r in sorted({p["entradas"]["region"] for p in maduras})}
+                    for r in sorted({p["entradas"]["region"] for p in maduras})} if completo else {}
         if not completo:
             diagnostico = "deriva_pendiente" if diagnostico == "deriva_sin_impacto" else "target_pendiente"
         registro = {**meta, "observado": observado.isoformat(), "maduro": completo,
@@ -158,20 +172,3 @@ class Simulacion:
             ("alertas", [(a["id"], a) for a in alertas], False),
         ])
         return registro
-
-
-def resumen(filas):
-    if not filas:
-        return {"evaluadas": 0, "positivos": 0, "pr_auc": None, "reduccion_fn": None}
-    y = np.array([r["target"] for r in filas], dtype=bool)
-    alerta = np.array([r["decision"] == ALERTA for r in filas])
-    regla = np.array([bool(r["decision_baseline"]) for r in filas])
-    fn, fn_regla = int(np.sum(y & ~alerta)), int(np.sum(y & ~regla))
-    scores = [r["probabilidad"] for r in filas]
-    ap = float(average_precision_score(y, scores)) if y.any() and all(x is not None for x in scores) else None
-    return {"evaluadas": len(filas), "positivos": int(y.sum()), "pr_auc": ap,
-            "fn_modelo": fn, "fn_baseline": fn_regla, "fn_no_actuar": int(y.sum()),
-            "fp_modelo": int(np.sum(~y & alerta)), "fp_baseline": int(np.sum(~y & regla)),
-            "tasa_alerta": float(alerta.mean()), "tasa_alerta_baseline": float(regla.mean()),
-            "precision": float(y[alerta].mean()) if alerta.any() else None,
-            "reduccion_fn": 1 - fn / fn_regla if fn_regla else None}

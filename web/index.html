@@ -50,7 +50,14 @@
         <p id="estado" class="muted" role="status"></p>
         <div id="kpis" class="kpis"></div>
         <div class="charts">
-          <article class="box"><h3>Picos de demanda omitidos</h3><p class="muted">Menos omisiones significa más tiempo para coordinar.</p><canvas id="grafico" width="760" height="250" role="img" aria-label="Comparación de omisiones por lote, con tabla debajo"></canvas><p class="legend"><span>Modelo</span><span>Regla estacional</span></p></article>
+          <article class="box">
+            <h3>Picos de demanda omitidos</h3>
+            <label>Comparar <select id="criterio"><option value="umbral">Con umbral operativo</option><option value="cupo">Con igual cupo de alertas</option></select></label>
+            <p id="criterio-nota" class="muted"></p>
+            <canvas id="grafico" width="760" height="270" role="img" aria-label="Comparación de omisiones por lote, con tabla debajo"></canvas>
+            <p class="legend"><span>Modelo</span><span>Regla estacional</span></p>
+            <p class="muted">A: alerta · R: revisión de reentrenamiento</p>
+          </article>
           <article class="box"><h3>Alertas y seguimiento</h3><ul id="alertas" class="alerts"></ul></article>
         </div>
         <div class="details">
@@ -58,7 +65,7 @@
           <article class="box"><h3>Deriva y calidad de datos</h3><div class="scroll"><table><thead><tr><th>Variable</th><th>PSI</th><th>Faltantes</th><th>Fuera de rango</th><th>Categorías nuevas</th></tr></thead><tbody id="deriva"></tbody></table></div></article>
         </div>
         <article class="box"><h3>Comparación por región</h3><div class="scroll"><table><thead><tr><th>Región</th><th>Filas</th><th>PR-AUC</th><th>Tasa de alertas</th><th>Omisiones</th></tr></thead><tbody id="regiones"></tbody></table></div></article>
-        <article class="box"><h3>Historial de lotes</h3><div class="scroll"><table><thead><tr><th>Lote</th><th>Versión</th><th>PR-AUC</th><th>Modelo</th><th>Regla</th><th>Sin actuar</th><th>Reentrenamiento</th></tr></thead><tbody id="historial"></tbody></table></div></article>
+        <article class="box"><h3>Historial de lotes</h3><div class="scroll"><table><thead><tr><th>Lote</th><th>Versión</th><th>PR-AUC</th><th>Omisiones del modelo</th><th>Omisiones de la regla</th><th>Omisiones a cupo igual</th><th>Alertas</th><th>Reentrenamiento</th></tr></thead><tbody id="historial"></tbody></table></div></article>
       </section>
       <section id="consulta" hidden aria-labelledby="consulta-titulo">
         <div class="section-head"><p class="eyebrow">Servicio t+3</p><h1 id="consulta-titulo">Consultar una predicción</h1><p>Ingresa los datos al cierre del día de observación. Los calendarios se calculan con tres días de anticipación.</p></div>

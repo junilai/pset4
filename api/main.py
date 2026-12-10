@@ -261,6 +261,12 @@ def crear_api(registro=None, almacen=None, accesos=None, perfil=None, secure=Non
 
     @app.post("/interno/lote", dependencies=[Depends(worker)])
     def lote(entrada: Lote):
+        estres = os.getenv("OPS_SCENARIO", "normal") == "estres"
+        if estres or entrada.lote in {"E01", "E02"}:
+            from src.simulacion import plan_estres
+            datos_exactos = entrada.lote, entrada.desde, entrada.hasta, entrada.inducir
+            if not estres or os.getenv("OPS_SOURCE", "local") != "local" or datos_exactos not in plan_estres():
+                raise HTTPException(403, "El escenario de estrés requiere su entorno local aislado")
         if (entrada.inducir and os.getenv("OPS_SOURCE", "local") == "snowflake"
                 and os.getenv("ALLOW_INDUCED_DRIFT") != "1"):
             raise HTTPException(403, "La prueba inducida requiere un entorno de demostración")

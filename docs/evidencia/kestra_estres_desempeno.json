@@ -1,0 +1,293 @@
+{
+  "fecha_local": "2026-12-02T21:08:17.531810-05:00",
+  "entorno": "Kestra local con Docker, OBT local y registro aislado de MLflow",
+  "produccion": {
+    "comprobado_en": "2026-12-03T02:06:45.013736+00:00",
+    "id": "7UpobGdaidAaLa0P80Vt9p",
+    "flowId": "produccion_estres",
+    "state": "SUCCESS",
+    "historial": [
+      {
+        "state": "CREATED",
+        "date": "2026-12-03T02:06:20.705708Z"
+      },
+      {
+        "state": "RUNNING",
+        "date": "2026-12-03T02:06:21.127433Z"
+      },
+      {
+        "state": "SUCCESS",
+        "date": "2026-12-03T02:06:43.645737Z"
+      }
+    ],
+    "tareas": [
+      {
+        "taskId": "lotes_estres",
+        "state": "SUCCESS"
+      },
+      {
+        "taskId": "generar_estres",
+        "state": "SUCCESS"
+      },
+      {
+        "taskId": "revisar_sin_etiqueta",
+        "state": "SUCCESS"
+      },
+      {
+        "taskId": "revisar_maduro",
+        "state": "SUCCESS"
+      },
+      {
+        "taskId": "generar_estres",
+        "state": "SUCCESS"
+      },
+      {
+        "taskId": "revisar_sin_etiqueta",
+        "state": "SUCCESS"
+      },
+      {
+        "taskId": "revisar_maduro",
+        "state": "SUCCESS"
+      }
+    ]
+  },
+  "reentrenamiento": {
+    "inputs": {
+      "lote": "E02",
+      "motivo": "desempeno"
+    },
+    "antes": {
+      "id": "33d5FTPkiujqXRJBJu8mgw",
+      "flowId": "reentrenamiento",
+      "state": "PAUSED",
+      "historial": [
+        {
+          "state": "CREATED",
+          "date": "2026-12-03T02:06:43.431890Z"
+        },
+        {
+          "state": "RUNNING",
+          "date": "2026-12-03T02:06:43.457023Z"
+        },
+        {
+          "state": "PAUSED",
+          "date": "2026-12-03T02:07:00.220023Z"
+        }
+      ],
+      "tareas": [
+        {
+          "taskId": "comparar",
+          "state": "SUCCESS"
+        },
+        {
+          "taskId": "revisar_comparacion",
+          "state": "RUNNING"
+        },
+        {
+          "taskId": "resumen",
+          "state": "SUCCESS"
+        },
+        {
+          "taskId": "aprobacion",
+          "state": "PAUSED"
+        }
+      ]
+    },
+    "despues": {
+      "id": "33d5FTPkiujqXRJBJu8mgw",
+      "flowId": "reentrenamiento",
+      "state": "SUCCESS",
+      "historial": [
+        {
+          "state": "CREATED",
+          "date": "2026-12-03T02:06:43.431890Z"
+        },
+        {
+          "state": "RUNNING",
+          "date": "2026-12-03T02:06:43.457023Z"
+        },
+        {
+          "state": "PAUSED",
+          "date": "2026-12-03T02:07:00.220023Z"
+        },
+        {
+          "state": "RESTARTED",
+          "date": "2026-12-03T02:08:15.486750Z"
+        },
+        {
+          "state": "RUNNING",
+          "date": "2026-12-03T02:08:15.878430Z"
+        },
+        {
+          "state": "SUCCESS",
+          "date": "2026-12-03T02:08:16.426748Z"
+        }
+      ],
+      "tareas": [
+        {
+          "taskId": "comparar",
+          "state": "SUCCESS"
+        },
+        {
+          "taskId": "revisar_comparacion",
+          "state": "SUCCESS"
+        },
+        {
+          "taskId": "resumen",
+          "state": "SUCCESS"
+        },
+        {
+          "taskId": "aprobacion",
+          "state": "SUCCESS"
+        },
+        {
+          "taskId": "aplicar_decision",
+          "state": "SUCCESS"
+        }
+      ]
+    }
+  },
+  "lotes": [
+    {
+      "lote": "E01",
+      "desde": "2026-07-19",
+      "hasta": "2026-08-06",
+      "madura": "2026-08-09",
+      "filas": 4256,
+      "maduro": true,
+      "disparar_reentreno": false,
+      "diagnostico": "deriva_con_impacto",
+      "desempeno": {
+        "alertas_modelo": 1402,
+        "cupo_alertas": 124,
+        "evaluadas": 4256,
+        "fn_baseline": 241,
+        "fn_modelo": 150,
+        "fn_modelo_cupo": 266,
+        "fn_no_actuar": 284,
+        "fp_baseline": 81,
+        "fp_modelo": 1268,
+        "positivos": 284,
+        "pr_auc": 0.10368095881791287,
+        "pr_auc_sobre_prevalencia": 1.5537540870740745,
+        "precision": 0.09557774607703282,
+        "prevalencia": 0.06672932330827068,
+        "reduccion_fn": 0.3775933609958506,
+        "reduccion_fn_cupo": -0.10373443983402497,
+        "tasa_alerta": 0.3294172932330827,
+        "tasa_alerta_baseline": 0.02913533834586466
+      }
+    },
+    {
+      "lote": "E02",
+      "desde": "2026-08-07",
+      "hasta": "2026-08-25",
+      "madura": "2026-08-28",
+      "filas": 4256,
+      "maduro": true,
+      "disparar_reentreno": true,
+      "diagnostico": "deriva_con_impacto",
+      "desempeno": {
+        "alertas_modelo": 1564,
+        "cupo_alertas": 132,
+        "evaluadas": 4256,
+        "fn_baseline": 338,
+        "fn_modelo": 158,
+        "fn_modelo_cupo": 366,
+        "fn_no_actuar": 394,
+        "fp_baseline": 76,
+        "fp_modelo": 1328,
+        "positivos": 394,
+        "pr_auc": 0.1865163264584136,
+        "pr_auc_sobre_prevalencia": 2.014755039104082,
+        "precision": 0.15089514066496162,
+        "prevalencia": 0.09257518796992481,
+        "reduccion_fn": 0.5325443786982249,
+        "reduccion_fn_cupo": -0.08284023668639051,
+        "tasa_alerta": 0.3674812030075188,
+        "tasa_alerta_baseline": 0.03101503759398496
+      }
+    }
+  ],
+  "alertas": [
+    {
+      "accion": "Validar fuente y esperar etiquetas t+3",
+      "destinatario": "Equipo de datos / operaciones",
+      "detalle": "tendencia_7_28",
+      "id": "E01:deriva",
+      "lote": "E01",
+      "severidad": "alta",
+      "timestamp": "2026-12-03T02:06:28.529148+00:00",
+      "tipo": "deriva"
+    },
+    {
+      "accion": "Revisar etiquetas, cobertura y sesgo por región",
+      "destinatario": "Equipo de datos / operaciones",
+      "detalle": "PR-AUC bajo el piso, más omisiones que la regla o precisión por debajo de 20%",
+      "id": "E01:desempeno",
+      "lote": "E01",
+      "severidad": "alta",
+      "timestamp": "2026-12-03T02:06:33.446562+00:00",
+      "tipo": "desempeno"
+    },
+    {
+      "accion": "Validar fuente y esperar etiquetas t+3",
+      "destinatario": "Equipo de datos / operaciones",
+      "detalle": "tendencia_7_28",
+      "id": "E02:deriva",
+      "lote": "E02",
+      "severidad": "alta",
+      "timestamp": "2026-12-03T02:06:38.583186+00:00",
+      "tipo": "deriva"
+    },
+    {
+      "accion": "Revisar etiquetas, cobertura y sesgo por región",
+      "destinatario": "Equipo de datos / operaciones",
+      "detalle": "PR-AUC bajo el piso, más omisiones que la regla o precisión por debajo de 20%",
+      "id": "E02:desempeno",
+      "lote": "E02",
+      "severidad": "alta",
+      "timestamp": "2026-12-03T02:06:42.783958+00:00",
+      "tipo": "desempeno"
+    }
+  ],
+  "decision": {
+    "aprobado_por": "operador_kestra",
+    "challenger_version": "2",
+    "champion_version": "1",
+    "comparacion_challenger": {
+      "fn": 334,
+      "fp": 98,
+      "pr_auc": 0.2232788798555118,
+      "precision": 0.379746835443038
+    },
+    "comparacion_champion": {
+      "fn": 158,
+      "fp": 1328,
+      "pr_auc": 0.1865163264584136,
+      "precision": 0.15089514066496162
+    },
+    "decidido_en": "2026-12-03T02:08:16.338394+00:00",
+    "estado": "rechazado",
+    "fn_baseline": 338,
+    "id": "858029fa1c134dfdbbab728b36429e1f",
+    "lote": "E02",
+    "motivo": "desempeno",
+    "motivo_decision": "El challenger omite 334 picos frente a 158 del champion en E02; se conserva el modelo activo.",
+    "precision_minima_oof": 0.30344585091420534,
+    "regla": {
+      "apto": false,
+      "desv_cv_pset3": 0.05383,
+      "margen_pareado": 0.09344020149053323,
+      "mejora_fn": -0.5207100591715976,
+      "ventanas": 3
+    },
+    "run_id": "433130c13d1f4963b3f9e58bf2d47a35",
+    "timestamp": "2026-12-03T02:06:59.847661+00:00",
+    "train_end": "2026-08-06",
+    "train_start": "2024-08-07",
+    "umbral": 0.2911546608389532
+  },
+  "champion_antes": "1",
+  "champion_despues": "1"
+}

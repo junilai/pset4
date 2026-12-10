@@ -4,7 +4,7 @@ import logging
 import time
 from threading import Lock
 
-from src.politica import MODELO
+from src.politica import FIN_TRAIN_PSET3, MODELO, RUN_PSET3
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +41,6 @@ class Registro:
         return MlflowClient(tracking_uri=self.uri, registry_uri=self.uri)
 
     def cargar(self, mv):
-        import mlflow
         from mlflow import sklearn
         from mlflow.models import get_model_info
         from src.datos import COLUMNAS_X
@@ -60,9 +59,12 @@ class Registro:
         umbral = float(umbral_param)
         if not 0 <= umbral <= 1:
             raise ValueError("Umbral inválido")
+        corte = run.params.get("train_end")
+        if not corte:
+            corte = FIN_TRAIN_PSET3 if mv.run_id == RUN_PSET3 else run.params.get("fecha_corte", "")
         return Version(model, str(mv.version), mv.run_id, umbral,
                        run.params["dataset_sha256"], run.params["tabla_origen"],
-                       run.params.get("train_end", run.params.get("fecha_corte", "")),
+                       corte,
                        run.tags.get("entorno", "pset3"))
 
     def actual(self, renovar=False):

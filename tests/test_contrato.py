@@ -70,6 +70,39 @@ def test_contrato_y_auditoria(cliente, entrada):
     assert persistido["latencia_ms"] >= 0 and persistido["timestamp"]
 
 
+def test_api_acepta_el_pipeline_original_pset3(cliente, entrada):
+    from api.esquemas import Solicitud, marco
+    from src.comparar_campeones import cargar_original
+    from src.politica import FIN_TRAIN_PSET3, SHA_PSET3
+
+    c, reg, db = cliente
+    modelo, meta = cargar_original(3)
+    reg.version = Version(modelo, meta["version"], meta["run_id"], meta["umbral"],
+                          SHA_PSET3, "ECU911.OBT.OBT_EMERGENCIAS_CANTON_DIA", FIN_TRAIN_PSET3, "pset3")
+    referencia = marco([Solicitud.model_validate(entrada).model_dump(exclude={"fecha"})])
+    respuesta = c.post("/predecir", json=entrada, headers=login(c))
+    assert respuesta.status_code == 200
+    prediccion = respuesta.json()
+    assert prediccion["run_id"] == meta["run_id"]
+    assert prediccion["probabilidad"] == pytest.approx(modelo.predict_proba(referencia)[0, 1])
+    assert db.obtener("predicciones", prediccion["id_prediccion"])["run_id"] == meta["run_id"]
+
+
+def test_lote_de_estres_aislado(cliente, monkeypatch):
+    c, _, _ = cliente
+    credencial = "token-worker-de-prueba-aislada-01234567"
+    monkeypatch.setenv("WORKER_TOKEN", credencial)
+    monkeypatch.setenv("OPS_SOURCE", "local")
+    monkeypatch.setenv("OPS_SCENARIO", "normal")
+    payload = {"lote": "E01", "desde": "2026-07-19", "hasta": "2026-08-06", "inducir": True}
+    headers = {"Authorization": f"Bearer {credencial}"}
+    assert c.post("/interno/lote", json=payload, headers=headers).status_code == 403
+    monkeypatch.setenv("OPS_SCENARIO", "estres")
+    assert c.post("/interno/lote", json={**payload, "inducir": False}, headers=headers).status_code == 403
+    monkeypatch.setenv("OPS_SOURCE", "snowflake")
+    assert c.post("/interno/lote", json=payload, headers=headers).status_code == 403
+
+
 @pytest.mark.parametrize(("campo", "valor"), [
     ("n_emergencias", None), ("n_emergencias", "10"), ("region", "Atlántida"), ("lag_7d", -1),
 ])

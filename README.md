@@ -4,7 +4,7 @@ Proyecto Final de Ciencia de Datos. Equipo: Jarod Tierra, Felipe Rodríguez, San
 
 El equipo trabaja desde ramas individuales e integra por revisión. Mantén las credenciales y la OBT de trabajo en los lugares ignorados por Git.
 
-El servicio estima si, dentro de **tres días**, la demanda de un cantón superará su P90 histórico para el día de la semana. Una alerta inicia revisión humana. La persona responsable contrasta la situación con el equipo operativo y decide si coordina refuerzo. El horizonte t+7 queda como comparación del PSet 3.
+El servicio estima si, dentro de **tres días**, la demanda de un cantón superará su P90 histórico para el día de la semana. Una alerta inicia revisión humana. La persona responsable contrasta la situación con el equipo operativo y decide si coordina refuerzo. El horizonte **t+7** se valida offline como opción para planificación semanal.
 
 ## Arranque
 
@@ -51,6 +51,8 @@ Para ensayar en Docker con datos locales, copia el **mismo** CSV a `data/obt_loc
 
 ## API, controles y operación
 
+El tablero permite cambiar entre umbral operativo y cupo de la regla en cada tramo semanal del lote. Muestra la proporción de picos junto con PR-AUC y señala alertas y revisiones en el gráfico. La latencia por solicitud HTTP aparece aparte de la latencia de inferencia batch. Los lotes históricos sin solicitudes HTTP dejan sus percentiles HTTP vacíos.
+
 | Ruta | Acceso | Uso |
 |---|---|---|
 | `GET /salud` | Monitor | Disponibilidad y modelo cargado |
@@ -74,7 +76,7 @@ docker compose config --quiet
 node --check web/app.js
 ```
 
-La fixture de 2.048 filas del holdout y el pipeline exportado con `mlflow.sklearn.save_model` reproducen su PR-AUC registrado con tolerancia absoluta de 1e-6. Pruebas de API, permisos, revocación, protección CSRF, límite de intentos, etiquetas t+3 y decisión de negocio. `scripts/verify_local.py` comprueba cambio de versión y rollback en un registro de replay. `scripts/verificar_web.py` usa Playwright en Edge para la validación de navegador.
+La fixture de 2.048 filas valida la réplica local. Además, las dos exportaciones originales de PSet 3 con la procedencia fijada en `tests/fixtures/pset3_original/procedencia.json` reproducen sus métricas sobre 5.000 filas por horizonte. La tolerancia absoluta de las exportaciones originales es 1e-6 en Linux y 3e-4 en Windows, donde se observó un orden distinto en algunas puntuaciones. El pipeline original t+3 también pasa por el contrato de la API y deja una fila trazable. `scripts/verify_local.py` comprueba cambio de versión y rollback en un registro de replay. `scripts/verificar_web.py` usa Playwright para la comprobación en Edge.
 
 En Windows, una política de ejecución puede bloquear DLL de wheels de PyArrow o Pillow. Ejecuta la suite completa y la generación de notebooks en Linux, WSL o el runner de CI con las mismas dependencias si ocurre.
 
@@ -87,3 +89,9 @@ La rama `juandi` añade una imagen de revisión `preview-<sha>` si pasa CI. La i
 [Decisiones y correcciones](docs/cambios.md) · [Validaciones y cobertura de la rúbrica](docs/verificacion.md) · [Guion de demostración](docs/demo.md)
 
 Los CSV distinguen los ocho lotes naturales y L09, con deriva inducida. El resultado del negocio se interpreta sobre los ocho lotes naturales. El gráfico y la tabla comparan las omisiones del modelo, de la regla y de no emitir avisos. El anexo `docs/historial/` conserva los memos previos. El CSV de corridas originales se conserva aparte del export del registro local. `python -m src.replay exportar` refresca el export desde el almacén local. `python -m src.replay exportar --snowflake --docs docs/evidencia_snowflake` exporta las tablas remotas con el rol autorizado. Los CSV de predicciones contienen agregados cantón-día y cobertura temporal. Se excluyen los archivos fuente y accesos de ejecución.
+
+### Comparación de negocio y prueba de reentrenamiento
+
+1. Lee [el análisis actualizado](notebooks/07_analisis_monitoreo.ipynb) y [el detalle semanal](docs/presupuesto_semanal.csv). El cupo de cada semana equivale a los avisos de la regla. El modelo ordena las observaciones por probabilidad. Esta evaluación retrospectiva sirve para estimar el beneficio con recursos fijos. Para alertas en el día habría que fijar un cupo disponible antes de tomar cada decisión.
+2. Reproduce la comparación de campeones con `python -m src.comparar_campeones data/obt_local.csv`. [La tabla](docs/evidencia/comparacion_campeones.csv) usa la misma ventana del 1 de marzo al 23 de septiembre de 2026 y 46.368 cantón-día por comparación. La evaluación t+3 enfrenta original y réplica con las mismas etiquetas locales; t+7 tiene su propia fecha objetivo.
+3. Para probar el disparador por desempeño, prepara una instancia de demostración de MLflow y una base operativa separada. Ejecuta `python -m src.replay estres --reentrenar --docs runtime/estres` con `OPS_DB` apuntando a esa nueva base y con `OBT_PATH` y `PERFIL_PATH` del replay local. E01 y E02 dejan el challenger pendiente de decisión. Para probar Kestra, levanta un proyecto Compose separado con `OPS_NETWORK` propio, `OPS_SOURCE=local`, `OPS_SCENARIO=estres` y un registro con la réplica. Ejecuta `ecu911.produccion_estres` y sigue su subflujo hasta la pausa. [Protocolo y evidencia](docs/mejoras.md).

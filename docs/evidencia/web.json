@@ -4,6 +4,7 @@
   "acciones": [
     "iniciar_sesion",
     "seleccionar_L09",
+    "comparar_cupo",
     "predecir",
     "guia_movil",
     "cerrar_sesion"

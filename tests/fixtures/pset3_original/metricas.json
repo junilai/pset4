@@ -1,0 +1,16 @@
+{
+ "t3": {
+  "pr_auc_muestra": 0.25747027218178176,
+  "run_id": "8ef2ae5e31c94cdd856e635b91acf08f",
+  "version": "1",
+  "filas": 5000,
+  "prevalencia": 0.0784
+ },
+ "t7": {
+  "pr_auc_muestra": 0.21325616563661484,
+  "run_id": "08a437000d7a4e0ba1d84d8f16d784ab",
+  "version": "1",
+  "filas": 5000,
+  "prevalencia": 0.0786
+ }
+}

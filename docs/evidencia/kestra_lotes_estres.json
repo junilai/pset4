@@ -1,0 +1,50 @@
+{
+  "comprobado_en": "2026-12-03T02:06:45.013736+00:00",
+  "id": "7UpobGdaidAaLa0P80Vt9p",
+  "flowId": "produccion_estres",
+  "state": "SUCCESS",
+  "historial": [
+    {
+      "state": "CREATED",
+      "date": "2026-12-03T02:06:20.705708Z"
+    },
+    {
+      "state": "RUNNING",
+      "date": "2026-12-03T02:06:21.127433Z"
+    },
+    {
+      "state": "SUCCESS",
+      "date": "2026-12-03T02:06:43.645737Z"
+    }
+  ],
+  "tareas": [
+    {
+      "taskId": "lotes_estres",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar_estres",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "revisar_sin_etiqueta",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "revisar_maduro",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "generar_estres",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "revisar_sin_etiqueta",
+      "state": "SUCCESS"
+    },
+    {
+      "taskId": "revisar_maduro",
+      "state": "SUCCESS"
+    }
+  ]
+}

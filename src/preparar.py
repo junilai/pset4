@@ -76,7 +76,7 @@ def generar(ruta, perfil_path, fixture=None, reconstruir=False):
     }
     perfil = {"manifest": manifest,
               "p90": {f"{c}:{d}": float(v) for (c, d), v in p90.items()},
-              "features": construir_perfil(train)}
+              "features": construir_perfil(train), "prevalencia_train": float(etiquetar(train, p90).mean())}
     if not reconstruir and sha != SHA_PSET3:
         raise ValueError("Para el champion original la referencia debe usar el snapshot exacto de PSet 3")
     if reconstruir:

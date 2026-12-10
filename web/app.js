@@ -93,9 +93,14 @@ function pintar() {
     : lote.maduro ? "Etiquetas disponibles para todo el lote." : "Etiquetas pendientes. Se incorporan al madurar el horizonte t+3.";
   $("#rango").textContent = lote ? lote.desde + " a " + lote.hasta + (lote.inducido ? " · Deriva inducida" : "") : "";
   const m = lote?.desempeno || {}, s = lote?.sistema || {};
+  const cupo = $("#criterio").value === "cupo";
+  $("#criterio-nota").textContent = cupo
+    ? "Cada tramo semanal dentro del lote usa el cupo de la regla. Sin puntuaciones completas, el modelo aparece como no disponible."
+    : "Cada método usa su propio umbral y puede emitir una cantidad diferente de alertas.";
   $("#kpis").replaceChildren(...[
     ["Predicciones", n(s.volumen), "Cantones × días"],
-    ["Cambio en omisiones", pct(m.reduccion_fn), "Frente a la regla estacional"],
+    ["Cambio en omisiones", pct(cupo ? m.reduccion_fn_cupo : m.reduccion_fn),
+      cupo ? "Con el mismo cupo de alertas" : "Frente a la regla estacional"],
     ["Latencia p95 de lote", s.p95_ms == null ? "—" : n(s.p95_ms) + " ms", "Inferencia amortizada por fila"],
     ["Cobertura de etiquetas", pct(lote?.cobertura_target), "Observaciones conciliadas"],
   ].map(([label,valor,nota]) => {
@@ -105,8 +110,12 @@ function pintar() {
   }));
   $("#metricas").replaceChildren(...[
     ["Latencia p50", s.p50_ms == null ? "—" : n(s.p50_ms) + " ms"],
+    ["Latencia HTTP p50 / p95", s.http_p95_ms == null ? "—" : n(s.http_p50_ms) + " / " + n(s.http_p95_ms) + " ms"],
     ["Solicitudes HTTP", n(s.solicitudes_http)],["Errores 4xx / 5xx",s.solicitudes_http ? pct(s.tasa_4xx)+" / "+pct(s.tasa_5xx) : "—"],
     ["PR-AUC",n(m.pr_auc)],["Precisión de la alerta", pct(m.precision)],
+    ["Proporción de picos", pct(m.prevalencia)],
+    ["PR-AUC / proporción de picos", n(m.pr_auc_sobre_prevalencia)],
+    ["Alertas del modelo / regla", m.cupo_alertas == null ? "—" : n(m.alertas_modelo) + " / " + n(m.cupo_alertas)],
     ["Revisar refuerzo",pct(lote?.tasas_decision?.revisar_refuerzo_preventivo)],
     ["Mantener planificación",pct(lote?.tasas_decision?.mantener_planificacion)],
     ["Revisión sin datos",pct(lote?.tasas_decision?.revision_manual_sin_datos)],
@@ -126,7 +135,9 @@ function pintar() {
   filas("#historial", panel.lotes.map(x => {
     const r = x.desempeno;
     const re = panel.reentrenamientos.find(y => y.lote === x.lote);
-    return [x.lote,x.version,n(r.pr_auc),n(r.fn_modelo),n(r.fn_baseline),n(r.fn_no_actuar),re?.estado || "—"];
+    const alertas = panel.alertas.filter(a => a.lote === x.lote);
+    return [x.lote,x.version,n(r.pr_auc),n(r.fn_modelo),n(r.fn_baseline),n(r.fn_modelo_cupo),
+      alertas.length ? alertas.map(a => a.tipo).join(", ") : "—",re?.estado || "—"];
   }));
   const avisos = panel.alertas.filter(a => a.lote === lote?.lote);
   $("#alertas").replaceChildren(...(avisos.length ? avisos.map(a => {
@@ -134,14 +145,18 @@ function pintar() {
     li.append(element("strong", a.severidad.toUpperCase()+" · "+a.tipo),element("div",a.detalle),element("small",a.accion));
     return li;
   }) : [element("li", lote ? "Este lote no tiene alertas registradas." : "Aún no hay alertas.")]));
-  dibujar(panel.lotes, lote?.lote);
+  dibujar(panel.lotes, lote?.lote, cupo ? "fn_modelo_cupo" : "fn_modelo");
 }
 
-function dibujar(lotes, elegido) {
+$("#criterio").addEventListener("change", () => { if (panel) pintar(); });
+
+function dibujar(lotes, elegido, metrica) {
   const canvas = $("#grafico"), g = canvas.getContext("2d");
-  const w = canvas.width, h = canvas.height, base = h - 35;
+  const w = canvas.width, h = canvas.height, base = h - 51;
   g.clearRect(0,0,w,h);
-  const max = Math.max(1,...lotes.map(x => Math.max(x.desempeno.fn_modelo || 0,x.desempeno.fn_baseline || 0)));
+  const max = Math.max(1,...lotes.map(x => Math.max(x.desempeno[metrica] || 0,x.desempeno.fn_baseline || 0)));
+  const alertados = new Set(panel.alertas.map(a => a.lote));
+  const revisados = new Set(panel.reentrenamientos.map(r => r.lote));
   g.font = "14px Segoe UI, sans-serif"; g.textAlign = "right";
   for (let j=0; j<=4; j++) {
     const y = base-j*(base-22)/4;
@@ -153,12 +168,14 @@ function dibujar(lotes, elegido) {
     const x=48+(i+.5)*paso;
     if (lote.lote===elegido) { g.fillStyle="#d5efe9";g.fillRect(x-paso/2+1,12,paso-2,base); }
     if (lote.maduro) {
-      const a=(lote.desempeno.fn_modelo||0)/max*(base-22);
+      const a=(lote.desempeno[metrica]||0)/max*(base-22);
       const b=(lote.desempeno.fn_baseline||0)/max*(base-22);
-      g.fillStyle="#007d69";g.fillRect(x-bar-2,base-a,bar,a);
+      if (lote.desempeno[metrica] != null) { g.fillStyle="#007d69";g.fillRect(x-bar-2,base-a,bar,a); }
       g.fillStyle="#bea25a";g.fillRect(x+2,base-b,bar,b);
     }
     g.textAlign="center";g.fillStyle="#193e45";g.fillText(lote.lote,x,base+22);
+    const marcas = [alertados.has(lote.lote) ? "A" : "", revisados.has(lote.lote) ? "R" : ""].filter(Boolean);
+    if (marcas.length) g.fillText(marcas.join(" / "),x,base+41);
   }
   if (!lotes.length) { g.textAlign="center";g.fillStyle="#425c66";g.fillText("Sin lotes procesados",w/2,h/2); }
 }

@@ -47,11 +47,12 @@ def ejecutar(client, flujo, inputs):
 
 
 def main():
-    load_dotenv()
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("accion", choices=["lotes", "pausa", "verificar"])
+    cli.add_argument("accion", choices=["lotes", "pausa", "verificar", "estres"])
     cli.add_argument("--id")
+    cli.add_argument("--env", type=Path, default=Path(".env"))
     args = cli.parse_args()
+    load_dotenv(args.env)
     with httpx.Client(base_url=API, timeout=20, auth=(os.environ["KESTRA_ADMIN_USER"],
                                                      os.environ["KESTRA_ADMIN_PASSWORD"])) as c:
         if args.accion == "lotes":
@@ -61,6 +62,11 @@ def main():
             e = esperar(c, ejecutar(c, "reentrenamiento", {"lote": "L09", "motivo": "investigacion_replay"}),
                         FIN | {"PAUSED"})
             nombre = "pausa"
+        elif args.accion == "estres":
+            if os.getenv("OPS_SCENARIO") != "estres" or os.getenv("OPS_SOURCE", "local") != "local":
+                cli.error("usa la configuración de un entorno local aislado para el estrés")
+            e = esperar(c, ejecutar(c, "produccion_estres", {}), FIN)
+            nombre = "lotes_estres"
         else:
             if not args.id:
                 cli.error("--id es obligatorio para verificar")

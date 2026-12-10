@@ -9,12 +9,12 @@ from playwright.sync_api import expect, sync_playwright
 
 from api.seguridad import Accesos, conectar
 
-OUT = Path("docs/evidencia")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
+    parser.add_argument("--lote", default="L09")
+    parser.add_argument("--cantidad", type=int, default=9)
+    parser.add_argument("--destino", type=Path, default=Path("docs/evidencia"))
     args = parser.parse_args()
     if args.url not in {"http://127.0.0.1:8000", "http://127.0.0.1:8014"}:
         parser.error("Ejecutar solamente sobre la instancia local")
@@ -22,7 +22,8 @@ def main():
     name = "demo" + secrets.token_hex(5)
     password = secrets.token_urlsafe(23)
     auth.alta(name, password, "operador")
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = args.destino
+    out.mkdir(parents=True, exist_ok=True)
     errores = []
     try:
         with sync_playwright() as p:
@@ -32,27 +33,31 @@ def main():
             page.on("pageerror", lambda e: errores.append(str(e)))
             page.goto(args.url)
             expect(page.get_by_role("heading", name="Iniciar sesión")).to_be_visible()
-            page.screenshot(path=OUT/"01_acceso.png")
+            page.screenshot(path=out/"01_acceso.png")
             page.locator("#usuario").fill(name)
             page.locator("#clave").fill(password)
             page.get_by_role("button", name="Entrar al tablero").click()
-            expect(page.locator("#lote option")).to_have_count(9)
-            page.locator("#lote").select_option("L09")
+            expect(page.locator("#lote option")).to_have_count(args.cantidad)
+            page.locator("#lote").select_option(args.lote)
             expect(page.get_by_text("Etiquetas disponibles para todo el lote.")).to_be_visible()
             expect(page.get_by_text("ALTA · deriva")).to_be_visible()
-            page.screenshot(path=OUT/"02_monitoreo.png")
+            page.locator("#criterio").select_option("cupo")
+            expect(page.locator("#criterio-nota")).to_contain_text("Cada tramo semanal")
+            expect(page.get_by_text("Proporción de picos", exact=True)).to_be_visible()
+            expect(page.get_by_role("columnheader", name="Omisiones a cupo igual")).to_be_visible()
+            page.screenshot(path=out/"02_monitoreo.png")
             page.get_by_role("button", name="Consultar").click()
             page.get_by_role("button", name="Cargar ejemplo").click()
             expect(page.locator("#campo_dow_obj")).to_have_value("1")
             page.locator("#enviar").click()
             expect(page.locator("#resultado code")).to_be_visible()
-            page.screenshot(path=OUT/"03_consulta.png", full_page=True)
+            page.screenshot(path=out/"03_consulta.png", full_page=True)
             page.get_by_role("button", name="Guía rápida").click()
             page.get_by_text("Investiga una alerta antes de actuar").click()
             expect(page.get_by_text("Una alerta de deriva indica", exact=False)).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
-            page.screenshot(path=OUT/"04_guia_movil.png", full_page=True)
+            page.screenshot(path=out/"04_guia_movil.png", full_page=True)
             page.get_by_role("button", name="Cerrar sesión").click()
             expect(page.get_by_role("heading", name="Iniciar sesión")).to_be_visible()
             assert context.request.get(args.url + "/tablero").status == 401
@@ -63,9 +68,10 @@ def main():
             db.execute("DELETE FROM usuarios WHERE nombre=?", (name,))
     assert not errores, errores
     evidence = {"motor": "Microsoft Edge / Playwright", "errores_javascript": errores,
-                "acciones": ["iniciar_sesion", "seleccionar_L09", "predecir", "guia_movil", "cerrar_sesion"],
+                "acciones": ["iniciar_sesion", f"seleccionar_{args.lote}", "comparar_cupo", "predecir",
+                             "guia_movil", "cerrar_sesion"],
                 "acceso_sin_sesion": 401}
-    (OUT/"web.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+    (out/"web.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
     print("Flujo de navegador validado en escritorio y móvil.")
 
 

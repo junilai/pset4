@@ -1,6 +1,8 @@
 """Graba el navegador y los artefactos de verificación local. Requiere Edge y FFmpeg."""
+import argparse
 import html
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -36,14 +38,24 @@ def tarjeta(page, titulo, contexto, lineas, segundos=6):
 
 
 def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--proyecto")
+    cli.add_argument("--env", type=Path)
+    args = cli.parse_args()
     DOC.mkdir(exist_ok=True, parents=True)
     RUNTIME.mkdir(exist_ok=True, parents=True)
-    auth = Accesos("runtime/accesos.sqlite")
+    auth = Accesos(os.getenv("AUTH_DB", "runtime/accesos.sqlite"))
     name, password = "demo" + secrets.token_hex(5), secrets.token_urlsafe(24)
     auth.alta(name, password, "operador")
     a = lectura("api_rollback.json")
     lotes, pausa, decision = (lectura(f"kestra_{x}.json") for x in ["lotes","pausa","decision"])
-    boot = subprocess.run(["docker", "compose", "ps", "--all", "--format", "json"],
+    estres = lectura("kestra_estres_desempeno.json")
+    comando = ["docker", "compose"]
+    if args.proyecto:
+        comando.extend(["-p", args.proyecto])
+    if args.env:
+        comando.extend(["--env-file", str(args.env)])
+    boot = subprocess.run([*comando, "ps", "--all", "--format", "json"],
                           capture_output=True, text=True, check=True, encoding="utf-8")
     servicios = [(x["Service"],x["State"]) for x in map(json.loads, boot.stdout.splitlines())]
     try:
@@ -66,6 +78,9 @@ def main():
             pg.reload()
             expect(pg.locator("#lote option")).to_have_count(9)
             pg.locator("#lote").select_option("L08")
+            pg.locator("#criterio").select_option("cupo")
+            expect(pg.locator("#criterio-nota")).to_contain_text("Cada tramo semanal")
+            pg.locator("#grafico").scroll_into_view_if_needed()
             pg.wait_for_timeout(4000)
             pg.locator("#lote").select_option("L09")
             pg.locator("#grafico").scroll_into_view_if_needed()
@@ -87,7 +102,15 @@ def main():
             tarjeta(pg,"Rollback sin reconstrucción","Evidencia observada en /modelo en el registro de replay.",
                     [f"Versión inicial {a['antes']['version']}", f"Alias de prueba en versión {a['version_temporal']['version']}",
                      f"Restauración a versión {a['rollback']['version']}"])
-            if lotes and pausa:
+            if estres:
+                evento = estres["decision"]
+                tarjeta(pg,"Reentrenamiento por desempeño","Dos lotes de estrés. Kestra esperó una decisión humana.",
+                        ["E01 disparó alertas. E02 activó el reentrenamiento.",
+                         f"Kestra: {estres['reentrenamiento']['antes']['state']} → {estres['reentrenamiento']['despues']['state']}.",
+                         f"Omisiones: {evento['comparacion_champion']['fn']} del modelo activo y "
+                         f"{evento['comparacion_challenger']['fn']} del candidato.",
+                         f"Resultado: {evento['estado']}. Champion: {estres['champion_antes']} → {estres['champion_despues']}."])
+            elif lotes and pausa:
                 tarjeta(pg,"Lotes y revisión en Kestra","Estados observados en el orquestador del Compose.",
                         [f"Producción: {lotes['state']} · {lotes['id']}", f"Revisión: {pausa['state']} · {pausa['id']}",
                          f"Resultado del flujo: {decision['state']}" if decision else "La revisión quedó pendiente."])

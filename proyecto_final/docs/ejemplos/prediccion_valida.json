@@ -1,0 +1,32 @@
+{
+  "horizonte": 3,
+  "lote_id": "DEMO_VIDEO",
+  "observaciones": [
+    {
+      "cod_canton": "0101",
+      "dia_semana": 3,
+      "n_emergencias": 40,
+      "n_seguridad_ciudadana": 10,
+      "n_gestion_sanitaria": 5,
+      "n_transito_movilidad": 5,
+      "n_servicios_municipales": 5,
+      "n_gestion_siniestros": 5,
+      "n_servicio_militar": 0,
+      "n_gestion_riesgos": 5,
+      "n_sin_servicio": 5,
+      "lag_1d": 38,
+      "lag_7d": 41,
+      "lag_14d": 39,
+      "lag_28d": 40,
+      "media_prev_7d": 40.5,
+      "media_prev_28d": 39.2,
+      "prom_4_mismo_dia": 40.0,
+      "tendencia_7_28": 1.03,
+      "dow_obj": 6,
+      "mes_obj": 5,
+      "es_feriado_obj": 0,
+      "es_feriado": 0,
+      "region": "Sierra"
+    }
+  ]
+}

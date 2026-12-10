@@ -1,0 +1,15 @@
+h,modelo,familia,fase,pr_auc_train,pr_auc_cv_mean,pr_auc_cv_std,brecha,learning_rate,segundos_entrenamiento,supera_ambas_baselines,run_id
+3,TimesFM 2.5 (zero-shot),state_of_the_art,candidato,0.12734,0.1838,0.02981,-0.05646,,0.0,True,1f5dfb845776456abb53998dbb55dad5
+3,HistGradientBoosting,boosting,candidato,0.25861,0.17845,0.05563,0.08016,0.1,5.19827,True,d3ddb33e810840dba161b7422a238f51
+3,MLP,red_neuronal,candidato,0.18854,0.16712,0.05145,0.02142,0.001,19.68511,True,2971eaeb3164426eb162a5a0e67535e1
+3,LogisticRegression,lineal,candidato,0.14763,0.16198,0.03444,-0.01435,,1.97458,True,913570e04ba44868ae9dc22a7929020b
+3,RandomForest,bagging,candidato,0.96589,0.1548,0.0429,0.81109,,24.02933,True,0d38611e220e435d87f71bfe8003ed45
+3,Regla de negocio,regla_negocio,baseline,0.10701,0.14944,0.02273,-0.04243,,0.0,False,5c387ef233bd4b5584144f6c4d77229b
+3,Dummy (prior),dummy,baseline,0.08061,0.07259,0.00879,0.00801,,1.15092,False,f5d41f05d9044eecbb3239657f52d05a
+7,TimesFM 2.5 (zero-shot),state_of_the_art,candidato,0.12377,0.17965,0.03061,-0.05588,,0.0,True,293043d5644d4da1912749faaa163dd8
+7,HistGradientBoosting,boosting,candidato,0.26488,0.1781,0.0541,0.08677,0.1,6.38883,True,356efa04bca342e79917cb4ea00ea492
+7,MLP,red_neuronal,candidato,0.18704,0.17412,0.0569,0.01292,0.001,18.45293,True,34f4c6dc9f2842daa9af3f0b4ba1203a
+7,LogisticRegression,lineal,candidato,0.15111,0.16323,0.03819,-0.01212,,1.74874,True,b0fe8c2aaee74feca79ef346443fa4b5
+7,RandomForest,bagging,candidato,0.9626,0.16031,0.04753,0.80228,,23.33467,True,67cc2917d75d43578099e04378fbbbf7
+7,Regla de negocio,regla_negocio,baseline,0.10748,0.1517,0.02275,-0.04422,,0.0,False,94b4815b0d8a486db342dfaaec67e1f5
+7,Dummy (prior),dummy,baseline,0.0824,0.07373,0.00958,0.00866,,0.99558,False,0bc5b34e2f174e338045dd0953eaa4ed

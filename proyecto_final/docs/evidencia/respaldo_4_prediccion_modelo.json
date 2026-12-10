@@ -1,0 +1,20 @@
+{
+  "paso": "predicción con el modelo",
+  "ts": "2026-12-02T14:52:58.985171+00:00",
+  "nota": "Demostración manual del interruptor de respaldo; las filas DEMO_RESPALDO se borraron de PREDICCIONES después de la demostración.",
+  "respuesta": {
+    "predicciones": [
+      {
+        "id_prediccion": "a2e57e3a-1941-4fcb-8eb7-cad9fc3563e1",
+        "probabilidad": 0.009137143789365558,
+        "decision": "no_alertar",
+        "accion": "Sin alerta: seguir la planificación habitual",
+        "version_modelo": "1",
+        "run_id": "8ef2ae5e31c94cdd856e635b91acf08f",
+        "horizonte": 3,
+        "umbral": 0.14057,
+        "respaldo": false
+      }
+    ]
+  }
+}

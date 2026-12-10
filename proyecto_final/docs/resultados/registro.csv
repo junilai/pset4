@@ -1,0 +1,5 @@
+modelo_registrado,alias,version,run_id,modelo
+ecu911-t3-modelo,champion,3,45820962df5c49ff97323c6ca1159656,HistGradientBoosting
+ecu911-t3-modelo,challenger,4,8f1f2be749ac48d4b23f8c1363dcabe9,MLP
+ecu911-t7-modelo,champion,2,b6ca6f95c96248d69037ac2f7c2d9658,HistGradientBoosting
+ecu911-t7-modelo,challenger,3,38d24a0d59bf499c86724347313804a1,MLP

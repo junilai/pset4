@@ -1,0 +1,76 @@
+{
+  "valida": {
+    "estado_http": 200,
+    "respuesta": {
+      "predicciones": [
+        {
+          "id_prediccion": "ecb7db22-c83e-4d0a-b476-b52c085aef3d",
+          "probabilidad": 0.009137143789365558,
+          "decision": "no_alertar",
+          "accion": "Sin alerta: seguir la planificación habitual",
+          "version_modelo": "1",
+          "run_id": "9698cf09ecbf475e9596d2f7b156c717",
+          "horizonte": 3,
+          "umbral": 0.14057,
+          "respaldo": false
+        }
+      ]
+    }
+  },
+  "invalida": {
+    "estado_http": 422,
+    "respuesta": {
+      "detail": [
+        {
+          "type": "value_error",
+          "loc": [
+            "body",
+            "observaciones",
+            0,
+            "cod_canton"
+          ],
+          "msg": "Value error, cod_canton '9999' no está entre los cantones de entrenamiento",
+          "input": "9999",
+          "ctx": {
+            "error": {}
+          }
+        },
+        {
+          "type": "less_than_equal",
+          "loc": [
+            "body",
+            "observaciones",
+            0,
+            "dia_semana"
+          ],
+          "msg": "Input should be less than or equal to 7",
+          "input": 9,
+          "ctx": {
+            "le": 7
+          }
+        }
+      ]
+    }
+  },
+  "interruptor_encendido": {
+    "modo_respaldo": true
+  },
+  "respaldo": {
+    "predicciones": [
+      {
+        "id_prediccion": "380a0098-768e-4edb-95a5-a07a80f63d1d",
+        "probabilidad": 0.0,
+        "decision": "no_alertar",
+        "accion": "Sin alerta: seguir la planificación habitual",
+        "version_modelo": null,
+        "run_id": null,
+        "horizonte": 3,
+        "umbral": null,
+        "respaldo": true
+      }
+    ]
+  },
+  "interruptor_apagado": {
+    "modo_respaldo": false
+  }
+}

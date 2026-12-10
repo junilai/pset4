@@ -1,0 +1,26 @@
+{
+  "paso": "rollback a la versión previa",
+  "ts": "2026-12-02T14:52:45.107643+00:00",
+  "nota": "Demostración manual de rollback (no es una decisión de promoción): se mueve el alias champion a una versión challenger ya rechazada y se regresa a la versión previa.",
+  "modelo": "ecu911-t3-modelo",
+  "alias_movido_ts": "2026-12-02T14:52:14.459683+00:00",
+  "segundos_hasta_reflejar": 30.6,
+  "aliases_registro": {
+    "challenger": "6",
+    "champion": "1"
+  },
+  "respuesta": {
+    "3": {
+      "nombre": "ecu911-t3-modelo",
+      "version": "1",
+      "alias": "champion",
+      "run_id": "8ef2ae5e31c94cdd856e635b91acf08f"
+    },
+    "7": {
+      "nombre": "ecu911-t7-modelo",
+      "version": "1",
+      "alias": "champion",
+      "run_id": "08a437000d7a4e0ba1d84d8f16d784ab"
+    }
+  }
+}

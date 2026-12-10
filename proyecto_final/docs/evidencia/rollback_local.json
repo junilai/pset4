@@ -1,0 +1,25 @@
+{
+  "antes": {
+    "nombre": "ecu911-t3-modelo",
+    "version": "1",
+    "alias": "champion",
+    "run_id": "9698cf09ecbf475e9596d2f7b156c717"
+  },
+  "contenedor_antes": "eb4291f99fc51a7a3e38adfabc5881c1b2fa65af98accac98e705612a36525d0 sha256:8f55a2c244ece4bf97b3b044b098d60bd1f06446be1f555d829c764503963c2c",
+  "cambio": {
+    "nombre": "ecu911-t3-modelo",
+    "version": "2",
+    "alias": "champion",
+    "run_id": "c599002381e94a32bcfb5af7fbc64a28",
+    "segundos": 30.36
+  },
+  "rollback": {
+    "nombre": "ecu911-t3-modelo",
+    "version": "1",
+    "alias": "champion",
+    "run_id": "9698cf09ecbf475e9596d2f7b156c717",
+    "segundos": 30.34
+  },
+  "contenedor_despues": "eb4291f99fc51a7a3e38adfabc5881c1b2fa65af98accac98e705612a36525d0 sha256:8f55a2c244ece4bf97b3b044b098d60bd1f06446be1f555d829c764503963c2c",
+  "ts": "2026-12-02T21:14:59.303317+00:00"
+}

@@ -1,0 +1,204 @@
+id: reentrenamiento
+namespace: ecu911
+description: |
+  Reentrenamiento con aprobación humana para el horizonte `h` (3 o 7). Lo lanza `monitoreo` (Subflow,
+  sin esperar) cuando se cumple el disparador por desempeño (N lotes madurados consecutivos bajo el
+  umbral) o por calendario (cada K lotes procesados); la deriva de datos sola nunca lo lanza. También
+  se puede ejecutar a mano desde la UI.
+
+    1. reentrenar_evaluar
+       - entrenar: ventana = entrenamiento del PSet 3 (OBT de Snowflake, t y t+h < 2026-03-01, mismas
+         filas que el champion) + lotes de producción con target ya revelado (todo o nada), con más
+         peso a los 8 más recientes; se retiene el lote madurado más reciente. Mismo pipeline
+         (src/pipeline.py) e hiperparámetros del champion (params de su run). Corrida MLflow
+         fase=reentrenamiento con el motivo; nueva versión con alias `challenger`.
+       - evaluar: champion vs challenger en el lote retenido (ninguno lo vio): PR-AUC, tasa de FN y
+         alertas con el umbral de producción, FN a igual número de alertas que la regla. Aplica la
+         regla de promoción (mejora en tasa de FN > 1 desviación de la CV) como RECOMENDACIÓN y deja la
+         fila `pendiente` en ECU911.PRODUCCION.REENTRENAMIENTOS.
+    2. recomendacion: log con la comparación y la recomendación.
+    3. aprobacion (Pause, sin límite de tiempo): una persona revisa y reanuda con aprobar (sí/no),
+       motivo y su nombre. Nunca se promueve sin esta decisión.
+    4. decision: si aprobar -> promover (mueve `champion`; guarda la versión previa en el tag
+       `champion_previo` para el rollback); si no -> rechazar (tag + motivo). La API toma el cambio
+       sola (recarga el alias en <= 30 s). Ambas agregan la fila de decisión a REENTRENAMIENTOS.
+  Si algo falla, `errors` agrega una fila `fallido` (así el monitoreo puede volver a disparar).
+
+  Memoria: el entrenamiento (OBT ~400 mil filas x 37 columnas + HistGradientBoosting) cabe en ~1.5 GB;
+  el contenedor se limita a 3 GB. En la Mac de 8 GB correr con los perfiles de Spark/dbt abajo.
+
+# Un reentrenamiento a la vez; el otro espera en cola. El disparador por calendario se cumple en el
+# mismo lote para t+3 y t+7, y dos entrenamientos juntos (~1.5 GB cada uno) no caben en los ~5 GB de
+# Docker de la Mac de 8 GB junto al resto del stack.
+concurrency:
+  limit: 1
+  behavior: QUEUE
+
+inputs:
+  - id: h
+    type: INT
+    description: Horizonte (3 o 7)
+  - id: motivo
+    type: STRING
+    description: Motivo del disparo (desempeno ... / calendario ... / manual)
+    defaults: manual
+  - id: lote_id
+    type: STRING
+    description: Lote cuyo monitoreo disparó el reentrenamiento (vacío si es manual)
+    defaults: ""
+  - id: esquema
+    type: STRING
+    description: Esquema de operación o copia aislada para pruebas
+    defaults: PRODUCCION
+    validator: ^PRODUCCION(_PRUEBA)?$
+
+tasks:
+  - id: reentrenar_evaluar
+    type: io.kestra.plugin.scripts.python.Commands
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
+      networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
+      memory:
+        memory: "3GB"
+    namespaceFiles:
+      enabled: true
+      include:
+        - src/**
+        - api/p90_entrenamiento.csv
+        - monitoreo/config_alertas.yml
+    env:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+      SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+      SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+      SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+      SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+      SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
+      MOTIVO_DISPARO: "{{ inputs.motivo }}"
+      LOTE_DISPARO: "{{ inputs.lote_id }}"
+    commands:
+      - python -m src.reentrenar entrenar --h {{ inputs.h }} --motivo "$MOTIVO_DISPARO" --lote "$LOTE_DISPARO"
+      - python -m src.reentrenar evaluar --h {{ inputs.h }} --version "$(cat version_challenger.txt)"
+
+  - id: recomendacion
+    type: io.kestra.plugin.core.log.Log
+    message: |
+      Reentrenamiento t+{{ inputs.h }} ({{ inputs.motivo }})
+      Challenger v{{ outputs.reentrenar_evaluar.vars.version }} evaluado en el lote {{ outputs.reentrenar_evaluar.vars.lote_id }} (ninguno lo vio):
+        tasa de FN champion {{ outputs.reentrenar_evaluar.vars.tasa_fn_champion }} vs challenger {{ outputs.reentrenar_evaluar.vars.tasa_fn_challenger }}
+        PR-AUC champion {{ outputs.reentrenar_evaluar.vars.pr_auc_champion }} vs challenger {{ outputs.reentrenar_evaluar.vars.pr_auc_challenger }}
+      RECOMENDACIÓN (regla de promoción): {{ outputs.reentrenar_evaluar.vars.recomendacion | upper }}
+        {{ outputs.reentrenar_evaluar.vars.explicacion }}
+      La decisión es humana: reanudar la pausa `aprobacion` con aprobar = true/false y un motivo.
+
+  - id: aprobacion
+    type: io.kestra.plugin.core.flow.Pause
+    description: Revisión humana del challenger (ver el log de `recomendacion`). Sin límite de tiempo.
+    onResume:
+      - id: aprobar
+        type: BOOLEAN
+        description: true = promover el challenger a champion; false = rechazarlo
+        defaults: false
+      - id: motivo
+        type: STRING
+        description: Motivo de la decisión (queda en REENTRENAMIENTOS y en el tag de la versión)
+      - id: decidido_por
+        type: STRING
+        description: Nombre de quien decide
+        defaults: responsable del modelo
+
+  - id: decision
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.aprobacion.onResume.aprobar and outputs.reentrenar_evaluar.vars.recomendacion == 'promover' }}"
+    then:
+      - id: promover
+        type: io.kestra.plugin.scripts.python.Commands
+        containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
+        taskRunner:
+          type: io.kestra.plugin.scripts.runner.docker.Docker
+          pullPolicy: NEVER            # imagen local, no está en ningún registro
+          networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
+          memory:
+            memory: "1GB"
+        namespaceFiles:
+          enabled: true
+          include:
+            - src/**
+            - api/p90_entrenamiento.csv
+        env:
+          MLFLOW_TRACKING_URI: http://mlflow:5000
+          SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+          SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+          SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+          SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+          SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+          SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+          SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
+          VERSION_CHALLENGER: "{{ outputs.reentrenar_evaluar.vars.version }}"
+          MOTIVO_DECISION: "{{ outputs.aprobacion.onResume.motivo }}"
+          DECIDIDO_POR: "{{ outputs.aprobacion.onResume.decidido_por }}"
+        commands:
+          - python -m src.reentrenar promover --h {{ inputs.h }} --version "$VERSION_CHALLENGER" --motivo "$MOTIVO_DECISION" --por "$DECIDIDO_POR"
+    else:
+      - id: rechazar
+        type: io.kestra.plugin.scripts.python.Commands
+        containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
+        taskRunner:
+          type: io.kestra.plugin.scripts.runner.docker.Docker
+          pullPolicy: NEVER            # imagen local, no está en ningún registro
+          networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
+          memory:
+            memory: "1GB"
+        namespaceFiles:
+          enabled: true
+          include:
+            - src/**
+            - api/p90_entrenamiento.csv
+        env:
+          MLFLOW_TRACKING_URI: http://mlflow:5000
+          SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+          SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+          SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+          SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+          SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+          SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+          SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
+          VERSION_CHALLENGER: "{{ outputs.reentrenar_evaluar.vars.version }}"
+          MOTIVO_DECISION: "{{ outputs.aprobacion.onResume.motivo }}"
+          RECOMENDACION: "{{ outputs.reentrenar_evaluar.vars.recomendacion }}"
+          DECIDIDO_POR: "{{ outputs.aprobacion.onResume.decidido_por }}"
+        commands:
+          - >-
+            python -m src.reentrenar rechazar --h {{ inputs.h }} --version "$VERSION_CHALLENGER" --motivo "Evaluación: $RECOMENDACION. Revisión: $MOTIVO_DECISION" --por "$DECIDIDO_POR"
+
+errors:
+  - id: marcar_fallido
+    type: io.kestra.plugin.scripts.python.Commands
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
+      networkMode: pset2          # MLflow en http://mlflow:5000, Snowflake por internet
+      memory:
+        memory: "1GB"
+    namespaceFiles:
+      enabled: true
+      include:
+        - src/**
+        - api/p90_entrenamiento.csv
+    env:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+      SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+      SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+      SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+      SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+      SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
+      LOTE_DISPARO: "{{ inputs.lote_id }}"
+      EJECUCION: "{{ execution.id }}"
+    commands:
+      - python -m src.reentrenar fallido --h {{ inputs.h }} --lote "$LOTE_DISPARO" --motivo "falló la ejecución $EJECUCION"

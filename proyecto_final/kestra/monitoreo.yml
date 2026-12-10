@@ -1,0 +1,89 @@
+id: monitoreo
+namespace: ecu911
+description: |
+  Monitoreo de UN lote (input lote_id, p. ej. L05); lo lanza `produccion_lotes` al terminar de
+  procesar y evaluar el lote.
+  Calcula, para h en {3, 7}: métricas de datos (faltantes, fuera de rango, categorías no vistas, PSI,
+  KS/chi²), de modelo (distribución de probabilidades, tasa de alertas), de sistema (latencia p50/p95,
+  4xx/5xx, volumen; salen del log de la API vía GET /sistema/{lote_id}) y el desempeño de los lotes que
+  acaban de madurar (PR-AUC y falsos negativos del modelo vs la regla vs no hacer nada, con su número
+  de alertas). Escribe ECU911.PRODUCCION.MONITOREO y ALERTAS (idempotente) y loguea cada alerta
+  disparada: severidad alta -> ERROR, media -> WARN.
+  Umbrales: monitoreo/config_alertas.yml. Referencias de entrenamiento: monitoreo/referencia_t{3,7}.parquet.
+  Al final evalúa el disparador de reentrenamiento por horizonte y, si se cumple, lanza el flow
+  `reentrenamiento` (Subflow, sin esperar) con h, motivo y lote_id.
+  Código: monitoreo/, src/datos.py y src/reentrenar.py se suben como namespace files (kestra-init, deploy_flows.sh).
+
+inputs:
+  - id: lote_id
+    type: STRING
+    description: Identificador del lote (L01, L02, ...)
+    validator: ^L\d{2}$
+  - id: esquema
+    type: STRING
+    description: Esquema de operación o copia aislada para pruebas
+    defaults: PRODUCCION
+    validator: ^PRODUCCION(_PRUEBA)?$
+
+tasks:
+  - id: monitorear
+    type: io.kestra.plugin.scripts.python.Commands
+    containerImage: pset4-kestra-python:local   # kestra/imagen_python (construir antes)
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER            # imagen local, no está en ningún registro
+      networkMode: pset2          # para llegar a http://api:8000/sistema/{lote_id}
+    namespaceFiles:
+      enabled: true
+      include:
+        - monitoreo/**
+        - src/__init__.py
+        - src/datos.py
+        - src/io_snowflake.py
+        - src/reentrenar.py       # solo `debe_reentrenar` (import ligero: sin sklearn/mlflow)
+    env:
+      URL_API: http://api:8000
+      SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+      SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+      SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+      SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+      SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+      SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      SNOWFLAKE_SCHEMA_PRODUCCION: "{{ inputs.esquema }}"
+    commands:
+      - python -m monitoreo.ejecutar {{ inputs.lote_id }}
+
+  # Disparador de reentrenamiento: `monitorear` evalúa `debe_reentrenar` (desempeño en N lotes
+  # madurados consecutivos o calendario cada K lotes; la deriva de datos sola no dispara) y deja
+  # reentrenar_{h} / motivo_{h} en sus outputs. Si hay uno abierto (pendiente de aprobación) no relanza.
+  - id: reentrenar_t3
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.monitorear.vars.reentrenar_3 ?? false }}"
+    then:
+      - id: lanzar_reentrenamiento_t3
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: reentrenamiento
+        inputs:
+          h: 3
+          motivo: "{{ outputs.monitorear.vars.motivo_3 }}"
+          lote_id: "{{ inputs.lote_id }}"
+          esquema: "{{ inputs.esquema }}"
+        wait: false
+        inheritLabels: true
+
+  - id: reentrenar_t7
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.monitorear.vars.reentrenar_7 ?? false }}"
+    then:
+      - id: lanzar_reentrenamiento_t7
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: reentrenamiento
+        inputs:
+          h: 7
+          motivo: "{{ outputs.monitorear.vars.motivo_7 }}"
+          lote_id: "{{ inputs.lote_id }}"
+          esquema: "{{ inputs.esquema }}"
+        wait: false
+        inheritLabels: true

@@ -1,0 +1,42 @@
+{
+  "esquema": "ECU911.PRODUCCION_PRUEBA",
+  "modelo_prueba": "ecu911-prueba-t3-modelo",
+  "run_id_champion_origen": "45820962df5c49ff97323c6ca1159656",
+  "perturbacion": "1 - probabilidad de t+3 en EVALUACION, con decisión recalculada al umbral vigente",
+  "lotes_alterados": [
+    "L20",
+    "L21"
+  ],
+  "primer_monitoreo": "5Kms50F3NaHSdZQoifEDXD",
+  "primer_disparo": false,
+  "segundo_monitoreo": "7YA0ZFS6hHzYdaSvTv5wUr",
+  "motivo_disparo": "desempeno: 2 lotes madurados consecutivos bajo el umbral: L20 (pr_auc=0.0435<0.0776, tasa_fn=0.0000<=1.0080); L21 (pr_auc=0.0464<0.0776, tasa_fn=0.0000<=1.0080)",
+  "reentrenamiento": "4gMvV3nkC35hGimGBL11UX",
+  "estado_antes_de_decidir": "PAUSED",
+  "comparacion": {
+    "lote_id": "L21",
+    "version": "2",
+    "explicacion": "rechazar: la mejora no supera una desviación (tasa_fn champion 0.8393 vs challenger 0.8304: mejora +0.0089, desviación CV 0.0937)",
+    "recomendacion": "rechazar",
+    "pr_auc_champion": 0.23873222886080872,
+    "tasa_fn_champion": 0.8392857142857143,
+    "pr_auc_challenger": 0.23680323321997138,
+    "tasa_fn_challenger": 0.8303571428571429
+  },
+  "estado_final": "SUCCESS",
+  "decision": "rechazar",
+  "champions_al_cierre": {
+    "ecu911-prueba-t3-modelo": {
+      "version": "1",
+      "run_id": "45820962df5c49ff97323c6ca1159656"
+    },
+    "ecu911-t3-modelo": {
+      "version": "3",
+      "run_id": "45820962df5c49ff97323c6ca1159656"
+    },
+    "ecu911-t7-modelo": {
+      "version": "2",
+      "run_id": "b6ca6f95c96248d69037ac2f7c2d9658"
+    }
+  }
+}

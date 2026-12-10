@@ -1,0 +1,288 @@
+{
+  "flujo": "ingesta",
+  "ejecucion": "2xpBWwYqhcRAIVtENuitFE",
+  "estado": "SUCCESS",
+  "tareas": [
+    {
+      "tarea": "validar_meses",
+      "estado": "SUCCESS"
+    },
+    {
+      "tarea": "each_month",
+      "estado": "SUCCESS"
+    },
+    {
+      "tarea": "ingest_month",
+      "estado": "SUCCESS",
+      "subflujo": {
+        "flujo": "ingest_month",
+        "ejecucion": "6jq8tGmADWfvbjTPfJKyo8",
+        "estado": "SUCCESS",
+        "tareas": [
+          {
+            "tarea": "prepare",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "catalog",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "resolve_url",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "fail_if_not_published",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "download",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "if_xlsx",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "upload",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "load_bronze",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "count_bronze",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "fail_if_empty",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "log_result",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "purge_files",
+            "estado": "SUCCESS"
+          }
+        ]
+      }
+    },
+    {
+      "tarea": "transform",
+      "estado": "SUCCESS",
+      "subflujo": {
+        "flujo": "transform",
+        "ejecucion": "1Cwt4sIyR7xyRGafnf65ZT",
+        "estado": "SUCCESS",
+        "tareas": [
+          {
+            "tarea": "dbt_build",
+            "estado": "SUCCESS",
+            "subflujo": {
+              "flujo": "dbt_build",
+              "ejecucion": "2SBXCFk8rQPDFYea6CfF4A",
+              "estado": "SUCCESS",
+              "tareas": [
+                {
+                  "tarea": "dbt_build",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.source_not_null_bronze_emergencias_raw_FECHA.833bf91987",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.source_not_null_bronze_emergencias_raw__PERIODO.122c9977f4",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "seed.ecu911.feriados_ecuador",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "seed.ecu911.cantones_reasignados",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.unique_feriados_ecuador_fecha.136fd15fd7",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_feriados_ecuador_fecha.4880fb4d57",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "model.ecu911.dim_fecha",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_dim_fecha_fecha.10aa6b8bf6",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.accepted_values_dim_fecha_dia_semana__False__1__2__3__4__5__6__7.0274317b46",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.unique_dim_fecha_fecha.b997263365",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "model.ecu911.emergencias",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_emergencias_fecha.70c226f93a",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_emergencias_periodo.9d30ca8a48",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_emergencias_es_ubicacion_valida.94e513b5c4",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.silver_conserva_filas_de_bronze",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_emergencias_incidente_id.794577a72f",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.silver_meses_completos",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.silver_pct_sin_ubicacion_bajo",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.silver_fecha_dentro_de_su_mes",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.silver_sin_meses_faltantes",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.silver_volumen_mensual_estable",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.unique_emergencias_incidente_id.e593f19343",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "model.ecu911.dim_canton",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_dim_canton_canton.acbe59f757",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_dim_canton_cod_canton.179af3d943",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.accepted_values_dim_canton_region__Costa__Sierra__Amazon_a__Insular__No_delimitada.2f8cbfca6a",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_dim_canton_region.e44964b955",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.unique_dim_canton_cod_canton.d0bc457f9d",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "model.ecu911.fct_emergencias_canton_dia",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.fct_servicios_suman_total",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.fct_grain_canton_dia_unico",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.fct_conserva_emergencias_de_silver",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.fct_canton_con_datos_cada_mes",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_fct_emergencias_canton_dia_cod_canton.1eb2b9bb0c",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_fct_emergencias_canton_dia_fecha.dad5f6b4b8",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.fct_spine_completo",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.relationships_fct_emergencias_canton_dia_fecha__fecha__ref_dim_fecha_.51704dd706",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.not_null_fct_emergencias_canton_dia_n_emergencias.f45f5b5320",
+                  "estado": "SUCCESS"
+                },
+                {
+                  "tarea": "test.ecu911.relationships_fct_emergencias_canton_dia_cod_canton__cod_canton__ref_dim_canton_.453893d532",
+                  "estado": "SUCCESS"
+                }
+              ]
+            }
+          },
+          {
+            "tarea": "spark_obt",
+            "estado": "SUCCESS",
+            "subflujo": {
+              "flujo": "spark_obt",
+              "ejecucion": "3vFoAd5DkX1vC2xSdg73Wk",
+              "estado": "SUCCESS",
+              "tareas": [
+                {
+                  "tarea": "spark_submit",
+                  "estado": "SUCCESS"
+                }
+              ]
+            }
+          },
+          {
+            "tarea": "reconciliar",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "fail_si_descuadra",
+            "estado": "SUCCESS"
+          },
+          {
+            "tarea": "log_resumen",
+            "estado": "SUCCESS"
+          }
+        ]
+      }
+    }
+  ],
+  "obt": {
+    "filas": 436576,
+    "llaves_unicas": 436576,
+    "fecha_max": "2026-10-31"
+  }
+}

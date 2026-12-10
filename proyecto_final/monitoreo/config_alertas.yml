@@ -1,0 +1,86 @@
+# Umbrales de alerta del monitoreo (plantilla del enunciado: métrica, umbral, ventana, severidad,
+# quién recibe, acción). Los lee monitoreo/alertas.py; cambiar un umbral no requiere tocar código.
+
+# --- Deriva de datos: PSI por variable contra la distribución de entrenamiento del champion ---------
+# Convención de la industria (scorecards de crédito y monitoreo de modelos): PSI < 0.1 sin cambio
+# relevante, 0.1-0.25 cambio moderado (vigilar), > 0.25 cambio grande (investigar). No se re-tunean
+# con los datos de producción para no ajustar la alarma al resultado. La alerta la decide el PSI;
+# KS y chi² se guardan en MONITOREO solo como respaldo.
+psi:
+  media: 0.1
+  alta: 0.25
+  # Variables de calendario/estacionalidad: se calculan y guardan en MONITOREO (PSI, KS, chi²) pero NO
+  # disparan alerta. Por construcción un lote semanal no puede igualar la distribución anual del
+  # entrenamiento (cubre 1-2 meses, 7 días de la semana en bloque y casi ningún feriado), así que su
+  # PSI es alto en todo lote normal y taparía la deriva real. La deriva se vigila en las variables de volumen.
+  excluir_alerta:
+    - mes_obj
+    - dia_semana
+    - dow_obj
+    - es_feriado
+    - es_feriado_obj
+
+# --- Deriva conceptual: PR-AUC de un lote ya madurado vs la CV del PSet 3 ---------------------------
+# Alerta si PR-AUC del lote < media_CV - k * desv_CV (k = 2). La media y la desviación son las del
+# champion (HistGradientBoosting afinado) en la validación cruzada temporal de 5 pliegues.
+# Fuente: docs/resultados/tuning_resumen.csv (pr_auc_tuned, std_tuned); coinciden con
+# seleccion_cv.csv (t+3: 0.1852 ± 0.0538; t+7: 0.1844 ± 0.0565, redondeados a 4 decimales).
+# La desviación es entre pliegues (alta: ~30 % de la media), por eso el piso queda en ~0.08.
+concepto:
+  k_desviaciones: 2
+  cv:
+    3: {media: 0.18524, desv: 0.05383}
+    7: {media: 0.18443, desv: 0.05654}
+
+# --- Reentrenamiento (src/reentrenar.py, lo evalúa monitoreo/ejecutar.py tras cada lote) ----------
+# Disparador por desempeño: en los últimos `n_consecutivos` lotes madurados (todos) PR-AUC < piso de
+# `concepto` (media - 2 desv) O tasa de FN > media + k_desviaciones_fn * desv de la tasa de FN de la CV.
+#   - Tasa de FN = FN / positivos con el umbral de producción (0.14057 / 0.15664): es la métrica de
+#     negocio de la regla de promoción y se puede comparar entre lotes de distinto tamaño/prevalencia.
+#   - k = 2 desviaciones, como la alerta de concepto: un lote normal cae fuera solo ~2-5 % de las veces;
+#     exigir 2 lotes seguidos baja la falsa alarma a < 0.5 % (si los lotes fueran independientes) sin esperar mucho
+#     (con h = 3 un lote semanal madura al lote siguiente: la respuesta llega ~2 semanas después).
+# Disparador por calendario: cada `cada_k_lotes` lotes procesados desde el último reentrenamiento
+# (~2 meses), para incorporar la deriva natural de prevalencia (6-14 % por año en el PSet 3).
+# La deriva de datos (PSI) sola nunca dispara. Mientras haya un reentrenamiento abierto (último estado
+# `disparado` o `pendiente` en ECU911.PRODUCCION.REENTRENAMIENTOS) no se vuelve a disparar.
+#
+# `negocio`: media y desviación entre pliegues de la tasa de FN en los OOF del champion (oof.parquet de
+# su corrida de tuning), calculadas con `python scripts/calcular_desv_negocio.py` (necesita MLflow).
+# Si fueran null, el disparador y la regla de promoción fallan con un error claro.
+# Con el umbral de producción el champion deja escapar ~82-85 % de los positivos en la CV, así que
+# media + 2 desv queda en ~1.0: en la práctica el disparador por desempeño lo activa el piso de PR-AUC.
+reentrenamiento:
+  n_consecutivos: 2
+  cada_k_lotes: 8
+  k_desviaciones_fn: 2
+  peso_recientes: 3.0     # sample_weight de los lotes de producción más recientes (el resto pesa 1)
+  n_recientes: 8          # cuántos lotes recientes llevan ese peso (~2 meses)
+  negocio:
+    3: {tasa_fn_media: 0.82069, tasa_fn_desv: 0.09367}   # calculado con scripts/calcular_desv_negocio.py
+    7: {tasa_fn_media: 0.84839, tasa_fn_desv: 0.07424}   # calculado con scripts/calcular_desv_negocio.py
+
+# --- Sistema ------------------------------------------------------------------------------------------
+# 5xx > 1 %: tolerancia de un servicio sin fallos esperados; el lote se envía en ~2 bloques por
+# horizonte, así que un solo 5xx ya dispara (es lo deseado: el 5xx no es ruido).
+# p95 de latencia > 10000 ms por solicitud. La latencia es de punta a punta (middleware de la API):
+# incluye el modelo y la escritura SÍNCRONA del registro en Snowflake (abrir la conexión + INSERT),
+# que domina el tiempo. En la corrida de prueba con datos reales (lote L01, bloques de 224 filas)
+# el p95 fue 6090 ms (t+3) y 2492 ms (t+7); el umbral inicial de 2000 ms suponía solo el modelo y
+# disparaba en todos los lotes. Criterio: ~1.5 x el máximo observado en un lote normal (6.1 s ->
+# 9.1 s), redondeado a 10 s. Fijado antes de correr los lotes de la simulación, no ajustado a ellos.
+sistema:
+  tasa_5xx_max: 0.01
+  latencia_p95_ms_max: 10000
+
+# --- Calidad de datos (por variable, por lote) ------------------------------------------------------
+calidad:
+  faltantes_pct_max: 5          # % de nulos en una variable (el entrenamiento casi no tiene)
+  fuera_rango_pct_max: 5        # % de valores fuera de [min, max] del entrenamiento
+  categorias_no_vistas_max: 0   # cualquier categoría (cantón/región) ausente del entrenamiento
+
+# --- Destinatarios (quién recibe) ----------------------------------------------------------------------
+destinatarios:
+  datos: Equipo de datos (ingeniería de datos)
+  modelo: Responsable del modelo (ciencia de datos)
+  sistema: Equipo de plataforma / operación de la API

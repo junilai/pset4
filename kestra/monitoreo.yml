@@ -1,0 +1,62 @@
+id: monitoreo
+namespace: ecu911
+description: |
+  Se ejecuta después de cada lote (lo llama produccion_lotes). Calcula métricas de sistema,
+  modelo y datos del lote nuevo; el desempeño y la deriva conceptual del lote anterior (su
+  target ya llegó); las guarda en ML.MONITOREO y registra las alertas en ML.ALERTAS y en este
+  log. Si una alerta de DESEMPEÑO se disparó (o toca por calendario), lanza reentrenamiento.
+  La deriva de datos sin caída de desempeño no reentrena.
+
+inputs:
+  - id: paso
+    type: INT
+    description: Lote recién predicho (13 = solo evaluar el lote 12)
+
+tasks:
+  - id: calcular
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: "{{ envs.api_image }}"
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: NEVER
+      networkMode: ecu911
+    env:
+      SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+      SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+      SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+      SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+      SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+      SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    commands:
+      - cd /app && python -m monitoreo.monitorear --paso {{ inputs.paso }}
+
+  - id: avisar_alertas
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.calcular.vars.n_alertas > 0 }}"
+    then:
+      - id: log_alertas
+        type: io.kestra.plugin.core.log.Log
+        level: WARN
+        message: >-
+          {{ outputs.calcular.vars.n_alertas }} alerta(s) en el paso {{ inputs.paso }}
+          (detalle en el log de 'calcular' y en ML.ALERTAS). Diagnóstico del lote
+          {{ outputs.calcular.vars.lote_evaluado }}: {{ outputs.calcular.vars.diagnostico }}
+
+  - id: si_reentrenar
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.calcular.vars.reentrenar }}"
+    then:
+      - id: log_disparo
+        type: io.kestra.plugin.core.log.Log
+        level: WARN
+        message: "Reentrenamiento disparado ({{ outputs.calcular.vars.motivo }}). Evaluación en el lote {{ outputs.calcular.vars.lote_evaluado }}."
+      - id: reentrenamiento
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: reentrenamiento
+        inputs:
+          lote_eval: "{{ outputs.calcular.vars.lote_evaluado }}"
+          motivo: "{{ outputs.calcular.vars.motivo }}"
+        wait: true
+        transmitFailed: true

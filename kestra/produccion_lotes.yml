@@ -1,0 +1,90 @@
+id: produccion_lotes
+namespace: ecu911
+description: |
+  Simulación de producción (patrón batch). Por cada lote mensual, en orden:
+    1. puntuar   : lee el lote de Snowflake (ML.LOTES_SIMULACION) y llama a la API
+                   (/predecir_lote, un request por día con los 224 cantones). La API guarda
+                   cada predicción en ML.PREDICCIONES con su versión de modelo.
+    2. monitoreo : subflujo que calcula las métricas del lote, el desempeño del lote anterior
+                   (cuyo target ya llegó: horizonte t+3), guarda ML.MONITOREO / ML.ALERTAS y,
+                   si corresponde, dispara reentrenamiento (con pausa de aprobación humana).
+  Al final, un paso de cierre evalúa el último lote cuando llega su target.
+  Lote 10 (2026-06): deriva inducida (conteos de entrada x 0,5). Ver src/simulacion.py.
+
+inputs:
+  - id: desde
+    type: INT
+    defaults: 1
+  - id: hasta
+    type: INT
+    defaults: 12
+  - id: preparar
+    type: BOOLEAN
+    defaults: false
+    description: Crear/recrear ML.LOTES_SIMULACION desde la OBT antes de empezar
+  - id: reiniciar
+    type: BOOLEAN
+    defaults: false
+    description: Con preparar=true, vacía PREDICCIONES, SOLICITUDES, MONITOREO y ALERTAS
+
+pluginDefaults:
+  - type: io.kestra.plugin.scripts.shell.Commands
+    values:
+      containerImage: "{{ envs.api_image }}"
+      taskRunner:
+        type: io.kestra.plugin.scripts.runner.docker.Docker
+        pullPolicy: NEVER
+        networkMode: ecu911
+      env:
+        SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+        SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+        SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+        SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+        SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+        SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+        MLFLOW_TRACKING_URI: http://mlflow:5000
+        API_URL: http://api:8000
+        ADMIN_TOKEN: "{{ envs.admin_token }}"
+
+tasks:
+  - id: si_preparar
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ inputs.preparar }}"
+    then:
+      - id: preparar_lotes
+        type: io.kestra.plugin.scripts.shell.Commands
+        commands:
+          - cd /app && python -m src.simulacion preparar {{ inputs.reiniciar ? '--reiniciar' : '' }}
+
+  - id: lotes
+    type: io.kestra.plugin.core.flow.ForEach
+    values: "{{ range(inputs.desde, inputs.hasta) }}"
+    concurrencyLimit: 1                 # los lotes son períodos sucesivos: uno detrás de otro
+    tasks:
+      - id: puntuar
+        type: io.kestra.plugin.scripts.shell.Commands
+        commands:
+          - cd /app && python -m src.simulacion puntuar --lote {{ taskrun.value }}
+
+      - id: monitoreo
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: monitoreo
+        inputs:
+          paso: "{{ taskrun.value }}"
+        wait: true
+        transmitFailed: true
+
+  # El target del último lote llega después del horizonte: se evalúa en un paso de cierre
+  - id: cierre
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ inputs.hasta == 12 }}"
+    then:
+      - id: monitoreo_cierre
+        type: io.kestra.plugin.core.flow.Subflow
+        namespace: ecu911
+        flowId: monitoreo
+        inputs:
+          paso: 13
+        wait: true
+        transmitFailed: true

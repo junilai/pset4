@@ -395,9 +395,12 @@ def evaluar_cv(pipe, train: pd.DataFrame, cv: SplitTemporal | None = None,
 # =============================================================================
 def contexto_git() -> dict:
     def git(*args):
-        return subprocess.run(["git", *args], cwd=RAIZ, capture_output=True,
-                              text=True).stdout.strip()
-    commit = git("rev-parse", "HEAD") or "sin-commit"
+        try:
+            return subprocess.run(["git", *args], cwd=RAIZ, capture_output=True,
+                                  text=True).stdout.strip()
+        except OSError:          # dentro de la imagen no hay git: el commit viene en GIT_COMMIT
+            return ""
+    commit = git("rev-parse", "HEAD") or os.environ.get("GIT_COMMIT") or "sin-commit"
     sucio = bool(git("status", "--porcelain", "--", "src", "requirements.txt"))
     return {"git_commit": commit, "git_src_modificado": str(sucio).lower()}
 

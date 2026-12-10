@@ -5,7 +5,9 @@ Tablas (las crea `crear_tablas`, idempotente):
   ML.LOTES_SIMULACION  lotes de producción simulada (entradas + target diferido)
   ML.PREDICCIONES      cada predicción de la API: id, timestamp, entradas, salida, versión, latencia
   ML.SOLICITUDES       cada solicitud HTTP a la API: endpoint, código de estado, latencia
-  ML.MONITOREO         métricas por lote (sistema, modelo, datos, deriva) en formato largo
+  ML.MONITOREO         métricas por lote (sistema, modelo, datos, deriva) en formato largo.
+                       PASO = lote que se estaba procesando cuando se calculó la fila (el
+                       desempeño del lote k se calcula en el paso k+1, cuando llega su target).
   ML.ALERTAS           alertas disparadas por monitoreo.yml
 """
 from __future__ import annotations
@@ -27,10 +29,10 @@ DDL = {
         ID_SOLICITUD STRING, TS TIMESTAMP_NTZ, METODO STRING, ENDPOINT STRING, LOTE INTEGER,
         CODIGO_HTTP INTEGER, N_REGISTROS INTEGER, LATENCIA_MS FLOAT""",
     "MONITOREO": """
-        LOTE INTEGER, PERIODO STRING, TIPO STRING, METRICA STRING, FEATURE STRING, VALOR FLOAT,
+        PASO INTEGER, LOTE INTEGER, PERIODO STRING, TIPO STRING, METRICA STRING, FEATURE STRING, VALOR FLOAT,
         UMBRAL FLOAT, NIVEL STRING, DETALLE STRING, MODELO_VERSION INTEGER, TS TIMESTAMP_NTZ""",
     "ALERTAS": """
-        ID_ALERTA STRING, LOTE INTEGER, PERIODO STRING, ALERTA STRING, METRICA STRING, FEATURE STRING,
+        ID_ALERTA STRING, PASO INTEGER, LOTE INTEGER, PERIODO STRING, ALERTA STRING, METRICA STRING, FEATURE STRING,
         VALOR FLOAT, UMBRAL FLOAT, VENTANA STRING, SEVERIDAD STRING, DESTINATARIO STRING, ACCION STRING,
         DISPARA_REENTRENAMIENTO BOOLEAN, MODELO_VERSION INTEGER, TS TIMESTAMP_NTZ""",
 }

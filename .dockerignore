@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.venv
+data
+dbt
+docker
+docs
+kestra
+notebooks
+spark
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.pytest_registro

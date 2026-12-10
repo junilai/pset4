@@ -1,0 +1,84 @@
+id: reentrenamiento
+namespace: ecu911
+description: |
+  Reentrenamiento con aprobación humana (sección 7.2):
+    1. entrenar  : histórico + lotes con target (peso 3 a los recientes), misma preparación de
+                   src/pipeline.py y los hiperparámetros del champion (sin tuning). Corrida en
+                   MLflow con fase=reentrenamiento y el motivo; nueva versión con alias 'challenger'.
+                   Evalúa champion y challenger en el mismo lote etiquetado más reciente (que
+                   ninguno vio) y aplica la regla de promoción.
+    2. aprobacion: PAUSA. Una persona revisa la comparación y responde aprobar=true/false.
+    3. decidir   : si se aprueba, el alias 'champion' pasa al challenger (la API lo toma en <= 30 s
+                   sin reconstruir la imagen). Si se rechaza, el champion queda intacto y se
+                   registra el motivo en MLflow.
+  Se dispara desde monitoreo.yml (alerta de desempeño o calendario) o manualmente.
+
+inputs:
+  - id: lote_eval
+    type: INT
+    description: Lote etiquetado más reciente (se evalúa ahí; no entra al entrenamiento)
+  - id: motivo
+    type: STRING
+    defaults: "manual"
+
+pluginDefaults:
+  - type: io.kestra.plugin.scripts.shell.Commands
+    values:
+      containerImage: "{{ envs.api_image }}"
+      taskRunner:
+        type: io.kestra.plugin.scripts.runner.docker.Docker
+        pullPolicy: NEVER
+        networkMode: ecu911
+      env:
+        SNOWFLAKE_ACCOUNT: "{{ envs.snowflake_account }}"
+        SNOWFLAKE_USER: "{{ envs.snowflake_user }}"
+        SNOWFLAKE_PASSWORD: "{{ envs.snowflake_password }}"
+        SNOWFLAKE_ROLE: "{{ envs.snowflake_role }}"
+        SNOWFLAKE_WAREHOUSE: "{{ envs.snowflake_warehouse }}"
+        SNOWFLAKE_DATABASE: "{{ envs.snowflake_database }}"
+        MLFLOW_TRACKING_URI: http://mlflow:5000
+
+tasks:
+  - id: entrenar
+    type: io.kestra.plugin.scripts.shell.Commands
+    env:
+      MOTIVO: "{{ inputs.motivo }}"
+    commands:
+      - cd /app && python -m src.reentrenar entrenar --lote-eval {{ inputs.lote_eval }} --motivo "$MOTIVO"
+
+  - id: resumen
+    type: io.kestra.plugin.core.log.Log
+    level: WARN
+    message: |
+      APROBACIÓN REQUERIDA · challenger v{{ outputs.entrenar.vars.version_challenger }} vs champion v{{ outputs.entrenar.vars.version_champion }} (lote {{ inputs.lote_eval }})
+      champion   : PR-AUC {{ outputs.entrenar.vars.champion_pr_auc | number('0.0000') }} | reducción FN {{ outputs.entrenar.vars.champion_reduccion_fn | number('0.0000') }} | costo {{ outputs.entrenar.vars.champion_costo }}
+      challenger : PR-AUC {{ outputs.entrenar.vars.challenger_pr_auc | number('0.0000') }} | reducción FN {{ outputs.entrenar.vars.challenger_reduccion_fn | number('0.0000') }} | costo {{ outputs.entrenar.vars.challenger_costo }}
+      Regla de promoción: {{ outputs.entrenar.vars.razon }}
+      Reanudar esta ejecución con aprobar=true (promover) o aprobar=false (rechazar) y el motivo.
+
+  - id: aprobacion
+    type: io.kestra.plugin.core.flow.Pause
+    onResume:
+      - id: aprobar
+        type: BOOLEAN
+        defaults: false
+        description: true = mover el alias champion al challenger
+      - id: motivo
+        type: STRING
+        defaults: "sin motivo"
+        description: Motivo de la decisión (queda en MLflow)
+      - id: responsable
+        type: STRING
+        defaults: "jefe de ciencia de datos"
+
+  - id: decidir
+    type: io.kestra.plugin.scripts.shell.Commands
+    env:
+      MOTIVO_DECISION: "{{ outputs.aprobacion.onResume.motivo }}"
+      RESPONSABLE: "{{ outputs.aprobacion.onResume.responsable }}"
+    commands:
+      - >-
+        cd /app && python -m src.reentrenar decidir
+        --version {{ outputs.entrenar.vars.version_challenger }}
+        --aprobar {{ outputs.aprobacion.onResume.aprobar }}
+        --motivo "$MOTIVO_DECISION" --responsable "$RESPONSABLE"

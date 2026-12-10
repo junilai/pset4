@@ -1,6 +1,6 @@
 #!/bin/sh
 # -----------------------------------------------------------------------------
-# Despliega kestra/flows/*.yml en Kestra usando su API y luego sube la
+# Despliega kestra/pset2/*.yml (subflujos del PSet 2) y kestra/*.yml en Kestra usando su API y luego sube la
 # carpeta dbt/ y los jobs de spark/ como namespace files (flows dbt_build y spark_obt).
 # Lo ejecuta el servicio "kestra-init" de docker-compose al levantar el stack.
 #
@@ -29,7 +29,7 @@ done
 echo "Kestra responde."
 
 fallidos=0
-for f in /kestra/flows/*.yml; do
+for f in /kestra/pset2/*.yml /kestra/*.yml; do
   intento=1
   while :; do
     body=$(curl -s -u "$AUTH" -X POST -F "fileUpload=@$f" "$URL/api/v1/main/flows/import")

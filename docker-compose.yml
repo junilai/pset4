@@ -1,0 +1,273 @@
+# =============================================================================
+# Proyecto final ECU 911 · infraestructura completa con un solo comando
+#   Kestra (+ Postgres)        orquestación: ingesta, simulación, monitoreo, reentrenamiento
+#   dbt                        imagen que Kestra usa para SILVER/GOLD
+#   Spark (master + worker)    construye la OBT
+#   MLflow (+ Postgres)        tracking y Model Registry (fuente de verdad del modelo)
+#   api                        servicio de predicción (FastAPI)          http://localhost:8000/docs
+#   tablero                    monitoreo lote a lote (Streamlit)          http://localhost:8501
+# Snowflake NO corre aquí: es el almacén en la nube (BRONZE/SILVER/GOLD/OBT/ML).
+#
+# Uso:  cp .env.example .env   (y completar)
+#       docker compose up -d
+# =============================================================================
+
+name: ecu911
+
+volumes:
+  kestra-postgres-data:
+    name: ecu911_kestra-postgres-data
+  kestra-data:
+    name: ecu911_kestra-data
+  mlflow-db:
+    name: ecu911_mlflow-db           # experimentos, corridas y Model Registry
+  mlflow-artifacts:
+    name: ecu911_mlflow-artifacts    # modelos y artefactos de las corridas
+
+networks:
+  ecu911:
+    name: ecu911       # nombre fijo: los contenedores que lanza Kestra se unen a esta red
+
+x-snowflake: &snowflake
+  SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT}
+  SNOWFLAKE_USER: ${SNOWFLAKE_USER}
+  SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD}
+  SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE}
+  SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE}
+  SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE}
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # Kestra + su base interna (PSet 2) y los flujos de operación del modelo (PSet 4)
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kestra
+      POSTGRES_USER: kestra
+      POSTGRES_PASSWORD: ${KESTRA_DB_PASSWORD:?definir KESTRA_DB_PASSWORD en .env}
+    volumes:
+      - kestra-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ecu911]
+
+  kestra:
+    image: kestra/kestra:v1.3.40
+    restart: unless-stopped
+    user: "root"                      # necesario para usar /var/run/docker.sock
+    command: server standalone        # los flows los despliega kestra-init
+    ports:
+      - "8080:8080"
+    volumes:
+      - kestra-data:/app/storage
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/kestra-wd:/tmp/kestra-wd
+    environment:
+      # ENV_* -> en los flows: {{ envs.snowflake_account }}, {{ envs.api_image }}, ...
+      ENV_SNOWFLAKE_ADMIN_USER: ${SNOWFLAKE_ADMIN_USER}
+      ENV_SNOWFLAKE_ADMIN_PASSWORD: ${SNOWFLAKE_ADMIN_PASSWORD}
+      ENV_SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT}
+      ENV_SNOWFLAKE_USER: ${SNOWFLAKE_USER}
+      ENV_SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD}
+      ENV_SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE}
+      ENV_SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE}
+      ENV_SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE}
+      ENV_API_IMAGE: ${API_IMAGE:-ecu911-api:local}
+      ENV_ADMIN_TOKEN: ${ADMIN_TOKEN}
+      KESTRA_CONFIGURATION: |
+        datasources:
+          postgres:
+            url: jdbc:postgresql://postgres:5432/kestra
+            driverClassName: org.postgresql.Driver
+            username: kestra
+            password: ${KESTRA_DB_PASSWORD}
+        kestra:
+          tutorial-flows:
+            enabled: false
+          server:
+            basicAuth:
+              username: "${KESTRA_ADMIN_USER:?definir KESTRA_ADMIN_USER en .env}"
+              password: "${KESTRA_ADMIN_PASSWORD:?definir KESTRA_ADMIN_PASSWORD en .env}"
+          repository:
+            type: postgres
+          queue:
+            type: postgres
+          storage:
+            type: local
+            local:
+              basePath: "/app/storage"
+          tasks:
+            tmpDir:
+              path: /tmp/kestra-wd/tmp
+          url: http://localhost:8080/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dbt:
+        condition: service_completed_successfully
+    networks: [ecu911]
+
+  kestra-init:
+    image: curlimages/curl:8.22.0
+    restart: "no"
+    entrypoint: ["sh", "/kestra/deploy_flows.sh"]
+    environment:
+      KESTRA_ADMIN_USER: ${KESTRA_ADMIN_USER}
+      KESTRA_ADMIN_PASSWORD: ${KESTRA_ADMIN_PASSWORD}
+    volumes:
+      - ./kestra:/kestra:ro
+      - ./dbt:/dbt:ro
+      - ./spark/jobs:/spark/jobs:ro
+    depends_on:
+      - kestra
+    networks: [ecu911]
+
+  # ---------------------------------------------------------------------------
+  # dbt Core (imagen que Kestra usa en el flow dbt_build)
+  # ---------------------------------------------------------------------------
+  dbt:
+    image: ecu911-dbt:1.9.0
+    build:
+      context: ./docker/dbt
+    pull_policy: build
+    command: ["--version"]
+    restart: "no"
+    working_dir: /usr/app/dbt
+    environment:
+      <<: *snowflake
+    volumes:
+      - ./dbt:/usr/app/dbt
+    networks: [ecu911]
+
+  # ---------------------------------------------------------------------------
+  # Spark standalone (OBT)
+  # ---------------------------------------------------------------------------
+  spark-master:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+    restart: unless-stopped
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    environment:
+      SPARK_MASTER_HOST: spark-master
+      SPARK_NO_DAEMONIZE: "true"
+      <<: *snowflake
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./spark/jobs:/opt/spark-jobs:ro
+    networks: [ecu911]
+
+  spark-worker:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+    restart: unless-stopped
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-2}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-2g}
+      SPARK_NO_DAEMONIZE: "true"
+    ports:
+      - "8091:8081"
+    volumes:
+      - ./spark/jobs:/opt/spark-jobs:ro
+    depends_on:
+      - spark-master
+    networks: [ecu911]
+
+  # ---------------------------------------------------------------------------
+  # MLflow: tracking + Model Registry (PSet 3)
+  # ---------------------------------------------------------------------------
+  mlflow-db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mlflow
+      POSTGRES_USER: mlflow
+      POSTGRES_PASSWORD: ${MLFLOW_DB_PASSWORD:?definir MLFLOW_DB_PASSWORD en .env}
+    volumes:
+      - mlflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d mlflow -U mlflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [ecu911]
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    restart: unless-stopped
+    depends_on:
+      mlflow-db:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-artifacts:/mlartifacts
+    environment:
+      MLFLOW_DB_PASSWORD: ${MLFLOW_DB_PASSWORD}
+    # --allowed-hosts: navegador/notebooks (localhost) y contenedores de la red (mlflow:5000)
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        pip install --quiet --no-cache-dir psycopg2-binary==2.9.10 &&
+        exec mlflow server --host 0.0.0.0 --port 5000
+        --backend-store-uri postgresql+psycopg2://mlflow:$${MLFLOW_DB_PASSWORD}@mlflow-db:5432/mlflow
+        --artifacts-destination /mlartifacts --serve-artifacts
+        --allowed-hosts "localhost,localhost:*,127.0.0.1,127.0.0.1:*,mlflow,mlflow:*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [ecu911]
+
+  # ---------------------------------------------------------------------------
+  # Servicio de predicción. Imagen publicada por cd.yml en GitHub Container Registry
+  # (API_IMAGE=ghcr.io/<owner>/<repo>/ecu911-api:<commit>); sin API_IMAGE se construye local.
+  # ---------------------------------------------------------------------------
+  api:
+    image: ${API_IMAGE:-ecu911-api:local}
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-local}
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *snowflake
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODELO_URI: models:/ecu911-modelo@champion
+      MODELO_TTL_SEG: "30"                       # cada 30 s revisa a qué versión apunta el alias
+      MODO_RESPALDO: ${MODO_RESPALDO:-false}     # interruptor de respaldo (también POST /admin/respaldo)
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?definir ADMIN_TOKEN en .env}
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    networks: [ecu911]
+
+  tablero:
+    image: ${API_IMAGE:-ecu911-api:local}
+    restart: unless-stopped
+    command: ["streamlit", "run", "tablero/app.py", "--server.port", "8501", "--server.address", "0.0.0.0",
+              "--browser.gatherUsageStats", "false"]
+    ports:
+      - "8501:8501"
+    environment:
+      <<: *snowflake
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      api:
+        condition: service_started
+    networks: [ecu911]

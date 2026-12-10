@@ -38,12 +38,13 @@ def costo(y, alerta) -> int:
     return int(COSTO_FN * (y & ~alerta).sum() + COSTO_FP * (~y & alerta).sum())
 
 
-def metricas_lote(y, score, regla, umbral: float) -> dict:
-    """Métrica técnica y de negocio de un lote con target ya disponible."""
+def metricas_lote(y, score, regla, umbral: float | None = None, alerta=None) -> dict:
+    """Métrica técnica y de negocio de un lote con target ya disponible.
+    `alerta`: decisiones ya tomadas (p. ej. las registradas por la API); si no se da, score >= umbral."""
     y = np.asarray(y).astype(bool)
     score = np.asarray(score, dtype=float)
     regla = np.asarray(regla).astype(bool)
-    alerta = score >= umbral
+    alerta = (score >= umbral) if alerta is None else np.asarray(alerta).astype(bool)
     tp = int((y & alerta).sum())
     c, c_regla, c_nada = costo(y, alerta), costo(y, regla), int(COSTO_FN * y.sum())
     return {

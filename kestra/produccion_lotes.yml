@@ -54,7 +54,7 @@ tasks:
       - id: preparar_lotes
         type: io.kestra.plugin.scripts.shell.Commands
         commands:
-          - cd /app && python -m src.simulacion preparar {{ inputs.reiniciar ? '--reiniciar' : '' }}
+          - "cd /app && python -m src.simulacion preparar {{ inputs.reiniciar ? '--reiniciar' : '' }}"
 
   - id: lotes
     type: io.kestra.plugin.core.flow.ForEach

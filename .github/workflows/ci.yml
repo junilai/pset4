@@ -1,0 +1,59 @@
+# Integración continua: en cada push y en cada pull request.
+# 1) instala dependencias  2) pytest  3) construye la imagen  4) pytest DENTRO de la imagen
+# 5) prueba de humo del contenedor (levanta la API y consulta /salud, /modelo y /predecir).
+# En CI no hay servidor de MLflow: el modelo es la copia exportada en tests/fixtures/modelo
+# (mlflow.sklearn.save_model). Tampoco hay Snowflake: el registro de predicciones va a CSV.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r api/requirements.txt
+
+      - name: Pruebas (contrato, modelo, comportamiento, respaldo)
+        run: pytest -v
+
+      - name: Construir la imagen de la API
+        run: docker build -f api/Dockerfile --build-arg GIT_COMMIT=${{ github.sha }} -t ecu911-api:ci .
+
+      - name: Pruebas dentro de la imagen
+        run: docker run --rm ecu911-api:ci pytest -q
+
+      - name: Prueba de humo del contenedor
+        run: |
+          docker run -d --name api -p 8000:8000 \
+            -e MODELO_URI=/app/tests/fixtures/modelo -e REGISTRO_DESTINO=csv -e ADMIN_TOKEN=ci \
+            ecu911-api:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/salud && break; sleep 2; done
+          curl -sf localhost:8000/salud | grep '"modelo_cargado":true'
+          curl -sf localhost:8000/modelo
+          python - <<'EOF'
+          import json, urllib.request
+          import pandas as pd
+          from tests.conftest import a_payload
+          fila = pd.read_parquet("tests/fixtures/test_t3.parquet").iloc[0]
+          req = urllib.request.Request("http://localhost:8000/predecir", data=json.dumps(a_payload(fila)).encode(),
+                                       headers={"Content-Type": "application/json"})
+          print(json.loads(urllib.request.urlopen(req).read()))
+          EOF
+          docker logs api | tail -20

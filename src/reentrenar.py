@@ -160,18 +160,19 @@ def decidir(version: int, aprobar: bool, motivo: str, responsable: str) -> None:
     if aprobar:
         client.set_registered_model_alias(NOMBRE_MODELO, "anterior", champ.version)     # para rollback
         client.set_registered_model_alias(NOMBRE_MODELO, "champion", str(version))
-        client.delete_registered_model_alias(NOMBRE_MODELO, "challenger")
         estado = "aprobado"
         print(f"APROBADO por {responsable}: champion v{champ.version} -> v{version}. "
               f"La API lo toma en <= 30 s sin reconstruir la imagen. Rollback: alias 'anterior' = v{champ.version}")
     else:
         estado = "rechazado"
         print(f"RECHAZADO por {responsable}: el champion sigue en v{champ.version}. Motivo: {motivo}")
+    # el alias challenger solo apunta a una versión pendiente de decisión
+    if client.get_registered_model(NOMBRE_MODELO).aliases.get("challenger") == str(version):
+        client.delete_registered_model_alias(NOMBRE_MODELO, "challenger")
     for k, val in {"estado": estado, "motivo_decision": motivo, "decidido_por": responsable,
                    "decidido_en": ahora}.items():
         client.set_model_version_tag(NOMBRE_MODELO, str(version), k, val)
-    client.set_tags(v.run_id, {"decision": estado, "motivo_decision": motivo, "decidido_por": responsable,
-                               "decidido_en": ahora})
+        client.set_tag(v.run_id, "decision" if k == "estado" else k, val)
     salida_kestra(decision=estado, version=version, champion=version if aprobar else int(champ.version))
 
 

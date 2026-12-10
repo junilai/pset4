@@ -1,0 +1,20 @@
+{
+ "cod_canton": "0901",
+ "dia_semana": 5,
+ "dia_semana_obj": 1,
+ "mes_obj": 8,
+ "region": "Costa",
+ "es_feriado": false,
+ "es_feriado_t3": false,
+ "es_fin_de_semana_obj": false,
+ "n_emergencias": 1645,
+ "lag_1d": 1529.0,
+ "lag_7d": 1698.0,
+ "lag_14d": 1599.0,
+ "lag_28d": 1318.0,
+ "media_prev_7d": 1645.7143,
+ "media_prev_28d": 1639.5,
+ "media_mismo_dia_4s": 1498.75,
+ "media_anio_previo": 1784.7142857142858,
+ "fecha": "2026-08-28"
+}

@@ -46,7 +46,7 @@ def a_payload(fila: pd.Series) -> dict:
         v = fila[c]
         if pd.isna(v):
             d[c] = None
-        elif isinstance(v, (bool,)) or str(type(v)).endswith("bool_'>"):
+        elif c in ("es_feriado", "es_feriado_t3", "es_fin_de_semana_obj"):
             d[c] = bool(v)
         elif c in ("dia_semana", "dia_semana_obj", "mes_obj", "n_emergencias"):
             d[c] = int(v)

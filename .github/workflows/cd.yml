@@ -1,0 +1,45 @@
+# Despliegue continuo del CÓDIGO: cuando CI termina en verde para un push a main (un merge),
+# construye la imagen de la API y la publica en GitHub Container Registry con el hash del
+# commit como tag:  ghcr.io/<owner>/ecu911-api:<sha>
+# docker-compose.yml la usa con API_IMAGE=ghcr.io/<owner>/ecu911-api:<sha> en .env.
+#
+# El MODELO no se despliega aquí: vive en el Model Registry de MLflow y cambia solo cuando una
+# persona aprueba la promoción (kestra/reentrenamiento.yml). La imagen carga el alias champion.
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publicar-imagen:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Iniciar sesión en GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Construir y publicar
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          OWNER=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          IMAGEN=ghcr.io/${OWNER}/ecu911-api
+          docker build -f api/Dockerfile --build-arg GIT_COMMIT=${SHA} \
+            --label org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY} \
+            --label org.opencontainers.image.revision=${SHA} \
+            -t ${IMAGEN}:${SHA} -t ${IMAGEN}:latest .
+          docker push ${IMAGEN}:${SHA}
+          docker push ${IMAGEN}:latest
+          echo "Imagen publicada: ${IMAGEN}:${SHA}" >> "$GITHUB_STEP_SUMMARY"

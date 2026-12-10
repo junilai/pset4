@@ -51,8 +51,8 @@ tasks:
     level: WARN
     message: |
       APROBACIÓN REQUERIDA · challenger v{{ outputs.entrenar.vars.version_challenger }} vs champion v{{ outputs.entrenar.vars.version_champion }} (lote {{ inputs.lote_eval }})
-      champion   : PR-AUC {{ outputs.entrenar.vars.champion_pr_auc | number('0.0000') }} | reducción FN {{ outputs.entrenar.vars.champion_reduccion_fn | number('0.0000') }} | costo {{ outputs.entrenar.vars.champion_costo }}
-      challenger : PR-AUC {{ outputs.entrenar.vars.challenger_pr_auc | number('0.0000') }} | reducción FN {{ outputs.entrenar.vars.challenger_reduccion_fn | number('0.0000') }} | costo {{ outputs.entrenar.vars.challenger_costo }}
+      champion   : PR-AUC {{ outputs.entrenar.vars.champion_pr_auc }} | reducción FN {{ outputs.entrenar.vars.champion_reduccion_fn }} | costo {{ outputs.entrenar.vars.champion_costo }}
+      challenger : PR-AUC {{ outputs.entrenar.vars.challenger_pr_auc }} | reducción FN {{ outputs.entrenar.vars.challenger_reduccion_fn }} | costo {{ outputs.entrenar.vars.challenger_costo }}
       Regla de promoción: {{ outputs.entrenar.vars.razon }}
       Reanudar esta ejecución con aprobar=true (promover) o aprobar=false (rechazar) y el motivo.
 

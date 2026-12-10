@@ -54,6 +54,7 @@ def conectar():
         schema=ESQUEMA,
         login_timeout=30,
         client_session_keep_alive=True,
+        enable_server_session_keep_alive_auto_detection=False,
     )
 
 

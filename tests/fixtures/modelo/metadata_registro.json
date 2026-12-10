@@ -1,0 +1,12 @@
+{
+ "nombre": "ecu911-modelo",
+ "version": 2,
+ "alias": "champion",
+ "run_id": "f5f15ecb4f064075bc084561c8c760ea",
+ "umbral_decision": 0.14500000000000002,
+ "test_pr_auc_registrada": 0.3118149915912482,
+ "test_pr_auc_al_exportar": 0.3118149915912482,
+ "filas_muestra": 81760,
+ "dataset_hash": "cf74c52dd569f4f22c70b24217622ce5d2b5adb16a653b1c05e5485afde5445e",
+ "exportado_en": "2026-12-10T16:55:36+00:00"
+}

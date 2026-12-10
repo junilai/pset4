@@ -1,0 +1,40 @@
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.pkl
+    predict_fn: predict
+    python_version: 3.12.13
+  sklearn:
+    code: null
+    pickled_model: model.pkl
+    serialization_format: cloudpickle
+    sklearn_version: 1.9.1
+    skops_trusted_types: null
+is_signature_from_type_hint: false
+mlflow_version: 3.18.0
+model_id: null
+model_size_bytes: 4544519
+model_uuid: afe2bb1664e0470eb71eb658a5132161
+prompts: null
+signature:
+  inputs: '[{"type": "string", "name": "cod_canton", "required": true}, {"type": "long",
+    "name": "dia_semana", "required": true}, {"type": "long", "name": "dia_semana_obj",
+    "required": true}, {"type": "long", "name": "mes_obj", "required": true}, {"type":
+    "string", "name": "region", "required": true}, {"type": "boolean", "name": "es_feriado",
+    "required": true}, {"type": "boolean", "name": "es_feriado_t3", "required": true},
+    {"type": "boolean", "name": "es_fin_de_semana_obj", "required": true}, {"type":
+    "long", "name": "n_emergencias", "required": true}, {"type": "double", "name":
+    "lag_1d", "required": true}, {"type": "double", "name": "lag_7d", "required":
+    true}, {"type": "double", "name": "lag_14d", "required": true}, {"type": "double",
+    "name": "lag_28d", "required": true}, {"type": "double", "name": "media_prev_7d",
+    "required": true}, {"type": "double", "name": "media_prev_28d", "required": true},
+    {"type": "double", "name": "media_mismo_dia_4s", "required": true}, {"type": "double",
+    "name": "media_anio_previo", "required": false}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float64", "shape": [-1,
+    2]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-10 16:55:16.488696'

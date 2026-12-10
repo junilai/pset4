@@ -1,0 +1,24 @@
+# Entorno local del proyecto (notebooks, scripts y pruebas). Python 3.12 (probado con 3.12.13).
+#   uv venv --python 3.12 .venv
+#   uv pip install --python .venv -r requirements.txt --index-strategy unsafe-best-match
+#
+# La imagen de la API usa solo api/requirements.txt (sin PyTorch ni Jupyter).
+-r api/requirements.txt
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Experimentación del PSet 3 (notebooks 01-05)
+optuna==5.1.0
+# State of the Art del PSet 3 (Chronos-Bolt; solo lo usan los notebooks 03 y 05)
+torch==2.15.0
+chronos-forecasting==2.3.2
+
+# Gráficos
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# Notebooks
+jupyter==1.1.1
+nbconvert==7.17.2
+ipykernel==7.4.0
+nbformat==5.11.1

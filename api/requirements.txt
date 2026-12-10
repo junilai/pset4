@@ -1,0 +1,23 @@
+# Dependencias de la imagen ecu911-api (API, tareas de Kestra y tablero).
+# Mismas versiones que el entorno de entrenamiento: el modelo se serializa con cloudpickle
+# y debe cargarse con la misma versión de scikit-learn.
+mlflow==3.18.0
+scikit-learn==1.9.1
+scipy==1.18.1
+pandas==3.1.1
+numpy==2.5.5
+snowflake-connector-python[pandas]==5.2.0
+pyarrow==26.0.1
+python-dotenv==1.2.4
+
+# Servicio de predicción
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+httpx==0.29.0
+
+# Tablero
+streamlit==1.67.0
+
+# Pruebas (se ejecutan también dentro de la imagen en CI)
+pytest==9.2.0

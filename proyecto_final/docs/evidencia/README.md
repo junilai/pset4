@@ -21,6 +21,6 @@ En un esquema y registro aislados se invirtió la probabilidad a t+3 de L20 y L2
 
 La [simulación histórica](historica_36_lotes/) del equipo abarca 36 lotes de marzo a octubre de 2026, 109.760 predicciones y ocho decisiones. Conserva los identificadores originales y sustenta las secciones 1–9 del notebook 07. La imagen publicada se comprobó en el registro del flujo de CD. [GitHub Actions](https://github.com/junilai/pset4/actions/runs/46764661890)
 
-Los CSV con sufijo `_local` corresponden a la primera demostración, con una copia de la OBT y las fixtures de los campeones originales del PSet 3. En esa demostración se registraron la deriva desde L20, un rechazo y el cambio temporal de alias para comprobar el rollback. [Corridas de la primera demostración](corridas_local.csv) · [Video](demo_pset4.mp4)
+Los CSV con sufijo `_local` corresponden a la primera demostración, con una copia de la OBT y las fixtures de los campeones originales del PSet 3. En esa demostración se registraron la deriva desde L20, un rechazo y el cambio temporal de alias para comprobar el rollback. [Corridas de la primera demostración](corridas_local.csv)
 
 Los notebooks 01–05 conservan el código del PSet 3. Los notebooks 06–07 contienen salidas de la corrida de entrega y el análisis histórico se mantiene en 07. La retroalimentación de los PSets 1 y 2 está incorporada. Queda por recibir la del PSet 3. [Registro de cambios](../cambios.md)

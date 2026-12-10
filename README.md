@@ -6,7 +6,6 @@ de ejecución desde la ingesta hasta el reentrenamiento.
 
 - [Documento técnico](proyecto_final/docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - [Presentación ejecutiva](proyecto_final/docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
-- [Video de demostración](proyecto_final/docs/evidencia/demo_pset4.mp4)
 - [Cambios y procedencia de la evidencia](proyecto_final/docs/cambios.md)
 
 Cada integrante trabaja en su propia rama. La integración a `main` se gestiona

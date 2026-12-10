@@ -309,7 +309,6 @@ Los CSV principales y las salidas del notebook 06 corresponden a L12–L23. El h
 ## Documentos
 
 - Documento técnico: [`docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
-- [Video de demostración](docs/evidencia/demo_pset4.mp4)
 - [Anexo técnico de la presentación](docs/evidencia/PSet4_presentacion_anexo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - Presentación ejecutiva: [`docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf`](docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - [Cobertura, estabilidad del P90 y validación operativa](docs/validacion_operativa.md)

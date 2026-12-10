@@ -1,6 +1,6 @@
 # Demostración del proyecto final
 
-[Ver el video](evidencia/demo_pset4.mp4). La grabación usa capturas y respuestas de la ejecución local con narración. Los tiempos de espera se omitieron en la edición.
+La grabación usa capturas y respuestas de la ejecución local con narración. Los tiempos de espera se omitieron en la edición.
 
 | Tramo | Evidencia |
 |---|---|

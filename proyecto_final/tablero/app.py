@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import altair as alt
@@ -31,6 +32,16 @@ st.set_page_config(page_title="Monitoreo ECU 911", layout="wide")
 @st.cache_data(ttl=300, show_spinner="Leyendo datos...")
 def _cargar():
     return datos.cargar(DIR_CSV)
+
+
+@st.cache_data(ttl=300, show_spinner="Buscando fechas con predicciones...")
+def _fechas_predichas(horizonte: int):
+    return datos.fechas_predichas(horizonte)
+
+
+@st.cache_data(ttl=300, show_spinner="Leyendo predicciones...")
+def _predicciones_por_dia(fecha: date, horizonte: int):
+    return datos.predicciones_por_dia(fecha, horizonte)
 
 
 @st.cache_data
@@ -74,20 +85,70 @@ def _linea(df, orden, alertas, reent, titulo, banda=None, y_titulo="valor"):
     st.altair_chart(alt.layer(*capas, *_marcas(orden, alertas, reent)).properties(height=260), width="stretch")
 
 
+def _mostrar_predicciones(horizonte: int):
+    st.subheader("Pronóstico de demanda alta por cantón")
+    st.caption("Predicciones registradas en Snowflake durante la simulación de producción.")
+    try:
+        fechas = _fechas_predichas(horizonte)
+        if not fechas:
+            st.info(f"Todavía no hay predicciones registradas a {horizonte} días.")
+            return
+        fecha = st.selectbox("Día pronosticado", fechas, format_func=lambda d: d.strftime("%d/%m/%Y"),
+                             key=f"dia_pronosticado_{horizonte}")
+        predicciones = _predicciones_por_dia(fecha, horizonte)
+    except Exception as e:
+        st.error(f"No se pudieron consultar las predicciones en Snowflake ({type(e).__name__}).")
+        return
+    if predicciones.empty:
+        st.info("No hay predicciones para ese día y horizonte.")
+        return
+
+    referencia = fecha - timedelta(days=horizonte)
+    c1, c2 = st.columns(2)
+    c1.metric("Cantones evaluados", len(predicciones))
+    c2.metric("Cantones con alerta", int(predicciones["decision"].eq("alertar").sum()))
+    st.caption(f"Datos de referencia del {referencia:%d/%m/%Y} · horizonte de {horizonte} días.")
+    if st.checkbox("Mostrar solo cantones con alerta"):
+        predicciones = predicciones[predicciones["decision"].eq("alertar")]
+    st.dataframe(
+        predicciones,
+        column_config={
+            "cod_canton": "Código",
+            "canton": "Cantón",
+            "probabilidad_pct": st.column_config.NumberColumn("Probabilidad (%)", format="%.1f"),
+            "decision": "Decisión",
+        },
+        column_order=["canton", "probabilidad_pct", "decision", "cod_canton"],
+        hide_index=True,
+        width="stretch",
+    )
+
+
 def main():
     st.title("Monitoreo del modelo de ECU 911 en producción simulada")
+    with st.sidebar:
+        h = st.radio("Horizonte (días)", [3, 7], horizontal=True)
+        if st.button("Recargar datos"):
+            st.cache_data.clear()
+            st.rerun()
+
+    cabecera = st.container()
+    t_sis, t_mod, t_der, t_ev, t_dia = st.tabs(
+        ["Sistema", "Modelo", "Deriva", "Alertas y reentrenamientos", "Predicciones por día"],
+        on_change="rerun",
+    )
+    if t_dia.open:
+        with t_dia:
+            _mostrar_predicciones(h)
+        return
+
     try:
         d, fuente = _cargar()
     except RuntimeError as e:
         st.error(str(e))
         st.stop()
     mon, ale, ree = d["monitoreo"], d["alertas"], d["reentrenamientos"]
-    st.caption(f"Fuente de datos: {fuente}")
     with st.sidebar:
-        h = st.radio("Horizonte (días)", [3, 7], horizontal=True)
-        if st.button("Recargar datos"):
-            st.cache_data.clear()
-            st.rerun()
         st.markdown(f"<span style='color:{ROJO}'>- - -</span> lote con alerta disparada<br>"
                     f"<span style='color:{AZUL}'>&#9473;</span> reentrenamiento (ver decisión)",
                     unsafe_allow_html=True)
@@ -96,12 +157,13 @@ def main():
         st.warning("No hay métricas para este horizonte todavía.")
         st.stop()
     al, re_ = datos.marcas_alertas(ale, h), datos.marcas_reentrenamientos(ree, h)
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Lotes procesados", len(orden))
-    c2.metric("Lotes con alerta", len(al))
-    c3.metric("Reentrenamientos", len(re_))
+    with cabecera:
+        st.caption(f"Fuente de datos: {fuente}")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Lotes procesados", len(orden))
+        c2.metric("Lotes con alerta", len(al))
+        c3.metric("Reentrenamientos", len(re_))
 
-    t_sis, t_mod, t_der, t_ev = st.tabs(["Sistema", "Modelo", "Deriva", "Alertas y reentrenamientos"])
     with t_sis:
         lat = datos.serie(mon, h, "sistema", ["latencia_p50_ms", "latencia_p95_ms"])
         _linea(lat, orden, al, re_, "Latencia por lote (ms)", y_titulo="ms")

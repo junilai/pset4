@@ -4,9 +4,9 @@ Dec 9, 2026 · @Jarod Tierra
 
 ## Qué debe mostrar el video
 
-Es una grabación real de pantalla de 6:30 como objetivo y 7:00 como máximo. Muestra los 7 momentos que pide el enunciado del PSet 4, en este orden: infraestructura, ingesta hasta la OBT, predicción válida e inválida, rollback, alerta por deriva, reentrenamiento con pausa y cambio de modelo, e interruptor de respaldo.
+Es una grabación real de pantalla de 6:54 como objetivo y 7:00 como máximo. Muestra los 7 momentos que pide el enunciado del PSet 4, en este orden: infraestructura, ingesta hasta la OBT, predicción válida e inválida, rollback, alerta por deriva, reentrenamiento con pausa y cambio de modelo, e interruptor de respaldo.
 
-Ejecuta los comandos desde `proyecto_final/`, en el entorno preparado para la demostración. La entrega en `main` quedó en el commit `fca47a01d23d371357f596bcfba7b220ed2a6ee5`. Anota el commit que realmente uses y distingue en pantalla las ejecuciones grabadas durante la demo de las ejecuciones históricas.
+Ejecuta los comandos desde `proyecto_final/`, en el entorno preparado para la demostración. Usa una revisión de `main` que incluya la pestaña Predicciones por día. Anota el commit que realmente uses y distingue en pantalla las ejecuciones grabadas durante la demo de las ejecuciones históricas.
 
 Tres puntos de la entrega cambian la forma de grabar:
 
@@ -18,7 +18,7 @@ Tres puntos de la entrega cambian la forma de grabar:
 
 Haz todo esto antes de pulsar grabar. Ninguno de estos pasos aparece en el video.
 
-1. **Commit y `.env`.** Desde el repositorio, ejecuta `git fetch origin main` y `git switch --detach fca47a01d23d371357f596bcfba7b220ed2a6ee5`. Entra a `proyecto_final/` y confirma que `.env` tiene Snowflake, Kestra, MLflow y `ADMIN_TOKEN`. Carga las variables en la terminal: `set -a; source .env; set +a`. No muestres el `.env` en pantalla.
+1. **Commit y `.env`.** Desde el repositorio, ejecuta `git fetch origin main` y `git switch --detach origin/main`. Entra a `proyecto_final/` y confirma que `.env` tiene Snowflake, Kestra, MLflow y `ADMIN_TOKEN`. Carga las variables en la terminal: `set -a; source .env; set +a`. No muestres el `.env` en pantalla.
 2. **Memoria e imágenes.** Docker Desktop con unos 5 GB. Si no existe la imagen de Kestra, constrúyela: `docker build -t pset4-kestra-python:local kestra/imagen_python`. Construye también las del compose una vez (`docker compose --profile todo build`), para que la escena 1 no se quede esperando.
 3. **Prueba completa.** Levanta todo (`docker compose --profile todo up -d`), espera a que `curl -s localhost:8000/salud` responda `"estado":"ok"` y luego apágalo con `docker compose --profile todo stop`. Nunca uses `down -v`: borra el Model Registry.
 4. **Ejecuciones para las escenas 2, 5 y 6.** Abre una ingesta exitosa, el lote L20 y el ensayo automático de L20–L21 en el historial de Kestra. Confirma que sus logs estén disponibles. Si el ensayo ya no está en el historial, abre `docs/evidencia/disparo_desempeno.json`. Para cualquier ejecución nueva que escriba datos o mueva alias, usa un esquema y un registro MLflow de demostración.
@@ -37,13 +37,14 @@ Los tiempos son del video ya editado. Las esperas largas (ingesta, entrenamiento
 | 1 | Levantar la infraestructura | 0:15 | 30 s |
 | 2 | Ingesta hasta la OBT (Kestra, dbt, Spark) | 0:45 | 55 s |
 | 3 | Predicción válida, registro y entrada inválida | 1:40 | 50 s |
-| 4 | Rollback de versión | 2:30 | 50 s |
-| 5 | El lote con deriva dispara una alerta | 3:20 | 55 s |
-| 6 | Disparo automático, pausa y decisión sobre el modelo | 4:15 | 95 s |
-| 7 | Interruptor de respaldo | 5:50 | 30 s |
-| 8 | Cierre | 6:20 | 10 s |
+| 3B | Pronóstico por día y cantón | 2:30 | 24 s |
+| 4 | Rollback de versión | 2:54 | 50 s |
+| 5 | El lote con deriva dispara una alerta | 3:44 | 55 s |
+| 6 | Disparo automático, pausa y decisión sobre el modelo | 4:39 | 95 s |
+| 7 | Interruptor de respaldo | 6:14 | 30 s |
+| 8 | Cierre | 6:44 | 10 s |
 
-Total previsto: 6:30. Quedan 30 segundos de margen antes del máximo de 7 minutos.
+El montaje dura 6:54. Quedan seis segundos de margen antes del máximo de siete minutos.
 
 Graba cada escena por separado y monta los clips en el orden de la tabla.
 
@@ -55,7 +56,7 @@ Cada escena tiene tres partes: lo que se ejecuta, lo que debe verse en pantalla 
 
 **En pantalla:** el diagrama `docs/arquitectura.png` a pantalla completa.
 
-**Narración:** “Este es nuestro proyecto final de Ciencia de Datos. Anticipamos, con 3 y 7 días, los días de demanda alta de emergencias por cantón del ECU 911. El modelo no moviliza recursos: envía una alerta al responsable del cantón para que la revise. Vamos a mostrar el sistema funcionando de punta a punta.”
+**Narración:** “Este es nuestro proyecto final de Ciencia de Datos. Anticipamos, con 3 y 7 días, los días de demanda alta de emergencias por cantón del ECU 911. El modelo genera una alerta al responsable del cantón para que la revise. Vamos a mostrar el sistema funcionando de punta a punta.”
 
 ### Escena 1. Levantar la infraestructura (30 s)
 
@@ -100,6 +101,12 @@ WHERE ID_PREDICCION = '<ID_DE_LA_RESPUESTA>';
 ```
 
 **Narración:** “La entrada válida devuelve el ID, la decisión y la versión del modelo. Buscamos ese mismo ID en Snowflake y comprobamos con qué versión se hizo la predicción. Cuando enviamos un cantón o un día de la semana fuera del esquema, la API responde 422 e identifica los campos.”
+
+### Escena 3B. Pronóstico por día y cantón (24 s)
+
+**En pantalla.** Abre el tablero, entra en **Predicciones por día**, elige el horizonte de **3 días** en la barra lateral y selecciona **24/05/2026**. Muestra los **224 cantones**, las **32 alertas** y la tabla ordenada por probabilidad. Activa **Mostrar solo cantones con alerta** para mostrar la lista que revisaría el equipo.
+
+**Narración.** “En el tablero, el equipo elige qué día quiere preparar y con cuánta anticipación. Para el 24 de mayo, el modelo evaluó 224 cantones a tres días y recomendó revisar 32 alertas. Puerto López encabeza la lista, con un 40,5 % de probabilidad de demanda alta.”
 
 ### Escena 4. Rollback de versión (50 s)
 
@@ -163,5 +170,5 @@ Usa la versión alternativa anotada en la preparación y ejecuta la prueba en el
 - Haz zoom (o sube el tamaño de la fuente) en los JSON y en los logs de Kestra. La versión, el 422, el PSI y el estado `PAUSED` tienen que leerse.
 - Revisa que en ningún cuadro aparezcan el `.env`, contraseñas, `ADMIN_TOKEN` o la cuenta de Snowflake.
 - Exporta en MP4 de 1080p y comprueba que dure 7 minutos o menos.
-- Súbelo a YouTube como “no listado” o a Google Drive con acceso por enlace.
-- **Actualiza el enlace en la entrega.** Sustituye los dos enlaces antiguos del memo (páginas 1 y 10) por la URL nueva. Puedes usar la misma URL en el README y en `docs/guion_video.md`. Abre el enlace sin iniciar sesión para comprobar el acceso del profesor y mantén el MP4 alojado fuera del repositorio.
+- El [montaje de pantalla sin narración](https://github.com/junilai/pset4/releases/tag/demo-pset4) está disponible para añadir las voces. Publica la versión narrada en YouTube como “no listado” o en Google Drive con acceso por enlace.
+- **Actualiza el enlace en la entrega.** Sustituye los dos enlaces antiguos del memo (páginas 1 y 10) por la URL nueva. Puedes usar la misma URL en el README y en `docs/guion_video.md`. Abre el enlace sin iniciar sesión para comprobar el acceso del profesor y mantén el MP4 fuera del historial de Git.

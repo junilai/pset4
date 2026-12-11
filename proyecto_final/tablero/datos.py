@@ -6,6 +6,7 @@ docs/ con las mismas columnas en minúsculas (los genera scripts/exportar_eviden
 from __future__ import annotations
 
 import os
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -66,6 +67,40 @@ def leer_snowflake(conexion=conexion_snowflake_desde_env) -> dict[str, pd.DataFr
     finally:
         con.close()
     return out
+
+
+def fechas_predichas(horizonte: int, conexion=conexion_snowflake_desde_env) -> list[date]:
+    """Fechas objetivo con al menos una predicción guardada para el horizonte."""
+    with conexion() as con, con.cursor() as cur:
+        cur.execute(
+            f"""SELECT DISTINCT l.FECHA_OBJ
+                FROM {ESQUEMA}.LOTES_ENVIOS l
+                JOIN {ESQUEMA}.PREDICCIONES p ON p.ID_PREDICCION = l.ID_PREDICCION
+                WHERE l.H = %s AND l.FECHA_OBJ IS NOT NULL
+                ORDER BY l.FECHA_OBJ DESC""",
+            (horizonte,),
+        )
+        return [fecha for (fecha,) in cur.fetchall()]
+
+
+def predicciones_por_dia(fecha: date, horizonte: int, conexion=conexion_snowflake_desde_env) -> pd.DataFrame:
+    """Última predicción registrada por cantón para la fecha objetivo y el horizonte."""
+    with conexion() as con, con.cursor() as cur:
+        cur.execute(
+            f"""SELECT l.COD_CANTON, COALESCE(d.CANTON, l.COD_CANTON) AS CANTON,
+                       100 * p.PROBABILIDAD AS PROBABILIDAD_PCT, p.DECISION
+                FROM {ESQUEMA}.LOTES_ENVIOS l
+                JOIN {ESQUEMA}.PREDICCIONES p ON p.ID_PREDICCION = l.ID_PREDICCION
+                LEFT JOIN ECU911.GOLD.DIM_CANTON d ON d.COD_CANTON = l.COD_CANTON
+                WHERE l.FECHA_OBJ = %s AND l.H = %s
+                QUALIFY ROW_NUMBER() OVER (
+                    PARTITION BY l.COD_CANTON ORDER BY p.TS DESC, p.ID_PREDICCION
+                ) = 1
+                ORDER BY p.PROBABILIDAD DESC, l.COD_CANTON""",
+            (fecha, horizonte),
+        )
+        df = cur.fetch_pandas_all()
+    return df.rename(columns=str.lower)
 
 
 def leer_csv(directorio: Path | str) -> dict[str, pd.DataFrame]:

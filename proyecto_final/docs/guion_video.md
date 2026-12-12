@@ -50,13 +50,15 @@ Graba cada escena por separado y monta los clips en el orden de la tabla.
 
 ## Escenas
 
-Cada escena tiene tres partes: lo que se ejecuta, lo que debe verse en pantalla y lo que se dice. La narración está escrita para leerse tal cual. Los corchetes marcan cifras que se leen de la pantalla en el momento.
+Las marcas de narración son tiempos absolutos del video de 6:54. Lee solo el texto entre comillas. Si grabas por clip, toma su inicio de la tabla como segundo cero. Lee a ritmo conversacional, cerca de 135 palabras por minuto. Deja el espacio entre bloques para que se alcancen a leer los datos y entra en la siguiente marca sin rellenar el silencio.
 
 ### Escena 0. Apertura (15 s)
 
 **En pantalla:** el diagrama `docs/arquitectura.png` a pantalla completa.
 
-**Narración:** “Este es nuestro proyecto final de Ciencia de Datos. Anticipamos, con 3 y 7 días, los días de demanda alta de emergencias por cantón del ECU 911. El modelo genera una alerta al responsable del cantón para que la revise. Vamos a mostrar el sistema funcionando de punta a punta.”
+**Narración sincronizada**
+
+- **0:00–0:14** “Anticipamos días de demanda alta de emergencias por cantón, con tres o siete días de margen. Así el equipo del ECU 911 puede revisar las alertas antes de planificar sus recursos.”
 
 ### Escena 1. Levantar la infraestructura (30 s)
 
@@ -66,9 +68,13 @@ docker compose --profile todo ps
 curl -s localhost:8000/salud
 ```
 
-**En pantalla:** Kestra, Postgres, Spark master y worker, MLflow con su Postgres, la API y el tablero en `running`; `kestra-init` y `dbt` en `Exited (0)`. Después, `/salud` responde con `"estado":"ok"` y los dos modelos cargados. Corta la espera mientras MLflow arranca.
+**En el montaje.** Se arrancan los servicios de Spark sobre el entorno que ya estaba funcionando. Luego se ve la lista de servicios y la respuesta de `/salud` con ambos modelos cargados.
 
-**Narración:** “Levantamos toda la infraestructura con Docker Compose. El endpoint de salud confirma que la API cargó los dos modelos.”
+**Narración sincronizada**
+
+- **0:15–0:22** “Con Docker Compose arrancamos los dos servicios de Spark, el maestro y el trabajador.”
+- **0:22–0:31** “Kestra, MLflow, la API y el tablero siguen activos. La tarea de dbt terminó correctamente.”
+- **0:31–0:44** “Consultamos el servicio de salud. El estado es correcto, los modelos de tres y siete días están cargados y el respaldo está desactivado. La API está lista para predecir.”
 
 ### Escena 2. Ingesta hasta la OBT (55 s)
 
@@ -78,7 +84,13 @@ curl -s localhost:8000/salud
 
 Si grabas sobre la infraestructura que conserva la corrida de entrega, muestra una ejecución ya terminada en el historial y presenta su fecha y su ID. Si vas a relanzar la ingesta, usa el entorno de demostración.
 
-**Narración:** “Así entra un mes nuevo de datos. Kestra descarga el archivo del portal de datos abiertos y lo carga a Bronze en Snowflake, con reintentos. dbt construye Silver y el esquema estrella de Gold, y corre sus pruebas. Spark arma la OBT a nivel cantón por día. Cortamos la espera. Al final, la reconciliación confirma que la OBT tiene las mismas filas y el mismo total de emergencias que la tabla de hechos.”
+**Narración sincronizada**
+
+- **0:45–0:53** “En Kestra abrimos una ingesta que terminó correctamente. El historial conserva la fecha y el resultado.”
+- **0:53–1:02** “En el diagrama vemos las tareas en orden. El flujo descarga los datos abiertos de un mes y los carga a Bronze en Snowflake.”
+- **1:02–1:17** “Al entrar a la transformación, dbt limpia los registros y construye las tablas Silver y Gold. Después Spark arma la tabla que usa el modelo, con una fila por cantón y día.”
+- **1:17–1:33** “En los logs se puede verificar el resultado de cada tarea. La reconciliación compara los registros y el total de emergencias con la tabla de hechos. Así comprobamos que la transformación conserve los datos que alimentan el modelo.”
+- **1:33–1:38** “Con esa tabla preparada, pasamos a comprobar qué devuelve la API.”
 
 ### Escena 3. Predicción válida y entrada inválida (50 s)
 
@@ -100,13 +112,22 @@ FROM ECU911.PRODUCCION.PREDICCIONES
 WHERE ID_PREDICCION = '<ID_DE_LA_RESPUESTA>';
 ```
 
-**Narración:** “La entrada válida devuelve el ID, la decisión y la versión del modelo. Buscamos ese mismo ID en Snowflake y comprobamos con qué versión se hizo la predicción. Cuando enviamos un cantón o un día de la semana fuera del esquema, la API responde 422 e identifica los campos.”
+**Narración sincronizada**
+
+- **1:40–1:48** “La API identifica los modelos activos. A tres días, la versión tres y a siete, la versión dos.”
+- **1:48–2:02** “Una solicitud válida devuelve código doscientos, probabilidad e identificador. Aquí la probabilidad queda por debajo del umbral. Seguimos con la planificación habitual.”
+- **2:02–2:19** “Buscamos el identificador en Snowflake. La fila guardada tiene el mismo identificador y la versión tres. También incluye el identificador de la corrida de MLflow. Así podemos rastrear qué modelo produjo la decisión.”
+- **2:19–2:29** “Al enviar una entrada inválida, la API devuelve cuatro veintidós y señala los campos rechazados: cantón y día de la semana.”
 
 ### Escena 3B. Pronóstico por día y cantón (24 s)
 
 **En pantalla.** Abre el tablero, entra en **Predicciones por día**, elige el horizonte de **3 días** en la barra lateral y selecciona **24/05/2026**. Muestra los **224 cantones**, las **32 alertas** y la tabla ordenada por probabilidad. Activa **Mostrar solo cantones con alerta** para mostrar la lista que revisaría el equipo.
 
-**Narración.** “En el tablero, el equipo elige qué día quiere preparar y con cuánta anticipación. Para el 24 de mayo, el modelo evaluó 224 cantones a tres días y recomendó revisar 32 alertas. Puerto López encabeza la lista, con un 40,5 % de probabilidad de demanda alta.”
+**Narración sincronizada**
+
+- **2:30–2:38** “En Predicciones por día, el equipo elige el día que quiere preparar y el horizonte. Aquí usamos tres días.”
+- **2:38–2:45** “Vemos doscientos veinticuatro cantones evaluados y treinta y dos alertas.”
+- **2:45–2:53** “Puerto López lidera la lista filtrada, con cuarenta coma cinco por ciento de probabilidad.”
 
 ### Escena 4. Rollback de versión (50 s)
 
@@ -118,7 +139,11 @@ Usa la versión alternativa anotada en la preparación y ejecuta la prueba en el
 
 **En pantalla:** el script mueve `champion` a la otra versión y espera a que `/modelo` lo refleje, en unos 30 segundos. Luego lo regresa a la versión original y `/modelo` vuelve a mostrarla. Mientras tanto, refresca la pestaña de MLflow para que se vea el alias moverse. Corta una de las dos esperas.
 
-**Narración:** “Ahora movemos el alias champion a otra versión del registro. No reconstruimos la imagen ni reiniciamos el contenedor: en unos 30 segundos la API toma el cambio y /modelo muestra la versión \[X\]. Para el rollback devolvemos el alias a la versión \[Y\], y la API vuelve a ella de la misma forma.”
+**Narración sincronizada**
+
+- **2:54–3:03** “En MLflow, el alias champion apunta al modelo que usa la API. Para el horizonte de tres días vemos la versión tres.”
+- **3:03–3:23** “En la terminal movemos el alias temporalmente a la versión uno. No hace falta reconstruir la imagen ni reiniciar el contenedor. La API vuelve a consultar el registro y actualiza el modelo que sirve. Recortamos parte de la espera.”
+- **3:24–3:42** “La salida confirma que la API llegó a servir la versión uno. Para el rollback, devolvemos el alias a la versión tres. La consulta vuelve a mostrar esa versión y su corrida original, lo que confirma que restablecimos el modelo activo.”
 
 ### Escena 5. El lote con deriva dispara una alerta (55 s)
 
@@ -126,7 +151,13 @@ Usa la versión alternativa anotada en la preparación y ejecuta la prueba en el
 
 **En pantalla:** en el log de `monitoreo`, enfoca el PSI de la distribución de probabilidades y el umbral de severidad alta. En el tablero, marca el contraste entre L19 y L20. Si muestras la corrida histórica, lee los valores registrados de 0,75 y 0,82. Si repites la corrida, lee los valores que salgan.
 
-**Narración:** “A partir de L20 redujimos un 40 % las variables de volumen en 112 unidades geográficas y conservamos el target. En esta ejecución, el PSI de las probabilidades llegó a [valor t+3] y [valor t+7], por encima del umbral alto de 0,25. Antes de L20 hubo avisos medios. En L20 los dos horizontes dispararon la alerta alta.”
+**Narración sincronizada**
+
+- **3:44–3:53** “Volvemos a Kestra para ver el lote veinte, donde simulamos un cambio en los datos que recibe el modelo.”
+- **3:53–4:04** “Reducimos un cuarenta por ciento las variables de volumen en ciento doce unidades y conservamos las etiquetas. Luego corre el monitoreo.”
+- **4:04–4:17** “Consultamos en Snowflake las alertas altas. El indicador PSI mide el cambio en la distribución de probabilidades. Vemos el valor, el umbral y la severidad para cada horizonte.”
+- **4:17–4:30** “A tres días, el PSI fue cero coma setenta y cinco. A siete, cero coma ochenta y dos. Ambos superaron el umbral de cero coma veinticinco y generaron una alerta alta.”
+- **4:30–4:38** “La alerta nos pide investigar el cambio. La siguiente prueba muestra qué ocurre cuando también cae el desempeño.”
 
 ### Escena 6. Disparo automático, pausa y decisión sobre el modelo (95 s)
 
@@ -139,7 +170,14 @@ Usa la versión alternativa anotada en la preparación y ejecuta la prueba en el
 3. Muestra el estado `PAUSED` en el historial y la decisión registrada de rechazo. Si tienes un clip de la pausa, inserta la tarea `aprobacion` con los campos `aprobar`, `motivo` y `decidido_por`. Si el historial de Kestra ya no está disponible, muestra esos estados y cifras en `docs/evidencia/disparo_desempeno.json` e identifícalo como evidencia guardada.
 4. Cierra con `/modelo` para mostrar el champion que sirve la API. El cambio de versión y el retorno ya se demostraron en la escena 4.
 
-**Narración:** “La alerta de deriva de la escena anterior nos pide investigar. El reentrenamiento automático se probó aparte: una caída de desempeño no bastó, pero la segunda consecutiva lanzó el flujo. Entrenamos un candidato y lo comparamos con el champion en un lote etiquetado que ambos tenían reservado para evaluación. El candidato redujo las omisiones en 0,89 puntos porcentuales y la regla exigía 9,37. Kestra se detuvo para revisión humana, quedó registrado el rechazo y el champion siguió activo. El cambio de versión sin reconstruir la imagen se vio en el rollback.”
+**Narración sincronizada**
+
+- **4:39–4:52** “Probamos el disparo con dos lotes etiquetados. Invertimos sus probabilidades a tres días. La primera caída no activó el reentrenamiento. La segunda, sí.”
+- **4:52–5:08** “Ya en la ejecución, el historial de Kestra muestra cuándo se detuvo en pausa. El flujo puede entrenar y evaluar un candidato de forma automática. La decisión de usarlo requiere una revisión humana antes de cambiar el modelo activo.”
+- **5:08–5:26** “En el diagrama y los logs se ve el orden: primero se entrena y se evalúa, después se espera la decisión. Para que la comparación sea justa, el candidato y el modelo activo se miden en el mismo lote etiquetado, reservado para evaluación.”
+- **5:27–5:38** “La regla de promoción usa los falsos negativos: los días de demanda alta que se dejaron pasar sin alertar. En el registro aparece la comparación.”
+- **5:38–5:49** “La mejora fue de cero coma ochenta y nueve puntos. Se exigían nueve coma treinta y siete. La recomendación fue rechazar el candidato.”
+- **5:49–6:11** “En el registro de MLflow del ensayo se ve el resultado. El candidato quedó guardado como challenger y la versión de referencia mantuvo el alias champion. Así conservamos la evidencia del intento y evitamos sustituir un modelo que el candidato todavía no supera según el criterio definido.”
 
 ### Escena 7. Interruptor de respaldo (30 s)
 
@@ -149,13 +187,19 @@ Usa la versión alternativa anotada en la preparación y ejecuta la prueba en el
 
 **En pantalla:** el interruptor encendido (`modo_respaldo: true`), una predicción con `respaldo: true` y `umbral: null`, el interruptor apagado y una predicción con el modelo (`respaldo: false`). El token se lee del `.env` y no se imprime.
 
-**Narración:** “Si el modelo falla o hay que retirarlo, un endpoint protegido con token activa el modo de respaldo. La API deja de usar el modelo y aplica la regla actual: alertar si el promedio de los cuatro mismos días anteriores supera el percentil 90. La respuesta indica que se usó el respaldo. Al apagarlo, vuelve el modelo.”
+**Narración sincronizada**
+
+- **6:14–6:23** “Activamos el interruptor para retirar el modelo temporalmente. La respuesta confirma que la predicción usó la regla de respaldo.”
+- **6:23–6:33** “La primera respuesta queda sin versión ni umbral. La regla compara el promedio de los cuatro días equivalentes anteriores con el percentil noventa.”
+- **6:33–6:43** “Apagamos el respaldo y repetimos la solicitud. La respuesta vuelve a mostrar la versión tres y su umbral. La API queda usando el modelo.”
 
 ### Escena 8. Cierre (10 s)
 
 **En pantalla:** el tablero en http://localhost:8501, con los lotes, las alertas y los reentrenamientos marcados.
 
-**Narración:** “A tres días, el modelo habría anticipado 120 picos más que la regla actual, a cambio de 478 avisos adicionales para revisar. Recomendamos un piloto con revisión humana.”
+**Narración sincronizada**
+
+- **6:44–6:53** “Ciento veinte picos más, con cuatrocientos setenta y ocho avisos adicionales. Proponemos un piloto.”
 
 ## Comprobaciones después de grabar
 

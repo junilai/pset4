@@ -270,7 +270,7 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/07_analisis_monito
 .venv/bin/python scripts/generar_diagramas.py                          # docs/arquitectura.png, modelo_dimensional.png, figuras de la presentación
 ```
 
-Guion del video y uso de `estado_demo.py` entre tomas: [`docs/guion_video.md`](docs/guion_video.md).
+[Video final narrado (6:13)](https://github.com/junilai/pset4/releases/tag/demo-pset4-final) · [Guion y marcas de tiempo](docs/guion_video.md).
 
 ## Evidencia en `docs/`
 

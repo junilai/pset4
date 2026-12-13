@@ -7,7 +7,7 @@ de ejecución desde la ingesta hasta el reentrenamiento.
 - [Documento técnico](proyecto_final/docs/PSet4_memo_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - [Presentación ejecutiva](proyecto_final/docs/PSet4_presentacion_Tierra_Rodriguez_Rodriguez_Cadena_Jarrin.pdf)
 - [Cambios y procedencia de la evidencia](proyecto_final/docs/cambios.md)
-- [Montaje de la demostración de pantalla](https://github.com/junilai/pset4/releases/tag/demo-pset4) (sin narración)
+- [Video final de la demostración](https://github.com/junilai/pset4/releases/tag/demo-pset4-final) (narrado, 6:13)
 
 Cada integrante trabaja en su propia rama. La integración a `main` se gestiona
 mediante pull request. Las credenciales se configuran en el archivo local `.env`.

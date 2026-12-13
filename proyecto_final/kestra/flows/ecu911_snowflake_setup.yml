@@ -33,6 +33,7 @@ tasks:
       CREATE ROLE IF NOT EXISTS {{ envs.snowflake_role }};
       GRANT USAGE, OPERATE ON WAREHOUSE {{ envs.snowflake_warehouse }} TO ROLE {{ envs.snowflake_role }};
       GRANT USAGE ON DATABASE {{ envs.snowflake_database }} TO ROLE {{ envs.snowflake_role }};
+      GRANT CREATE SCHEMA ON DATABASE {{ envs.snowflake_database }} TO ROLE {{ envs.snowflake_role }};
       GRANT ALL ON ALL SCHEMAS IN DATABASE {{ envs.snowflake_database }} TO ROLE {{ envs.snowflake_role }};
       GRANT ALL ON FUTURE TABLES IN DATABASE {{ envs.snowflake_database }} TO ROLE {{ envs.snowflake_role }};
       GRANT ALL ON FUTURE VIEWS IN DATABASE {{ envs.snowflake_database }} TO ROLE {{ envs.snowflake_role }};

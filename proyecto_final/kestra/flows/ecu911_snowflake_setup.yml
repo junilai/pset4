@@ -2,7 +2,7 @@ id: snowflake_setup
 namespace: ecu911
 description: |
   Crea la infraestructura en Snowflake: warehouse, database, schemas
-  BRONZE/SILVER/GOLD/OBT, rol y usuario de la tubería.
+  BRONZE/SILVER/GOLD/OBT/PRODUCCION, rol y usuario de la tubería.
   Idempotente (IF NOT EXISTS): se puede ejecutar varias veces.
   Usa credenciales de administrador (ACCOUNTADMIN).
 
@@ -28,6 +28,7 @@ tasks:
       CREATE SCHEMA IF NOT EXISTS {{ envs.snowflake_database }}.SILVER;
       CREATE SCHEMA IF NOT EXISTS {{ envs.snowflake_database }}.GOLD;
       CREATE SCHEMA IF NOT EXISTS {{ envs.snowflake_database }}.OBT;
+      CREATE SCHEMA IF NOT EXISTS {{ envs.snowflake_database }}.PRODUCCION;
 
       CREATE ROLE IF NOT EXISTS {{ envs.snowflake_role }};
       GRANT USAGE, OPERATE ON WAREHOUSE {{ envs.snowflake_warehouse }} TO ROLE {{ envs.snowflake_role }};

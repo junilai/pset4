@@ -36,7 +36,7 @@ La simulación histórica de 36 lotes, de marzo a octubre de 2026, evitó 14,2 %
 | `notebooks/pset3/06_reproduccion.ipynb` | reproducción del PSet 3 (carga `@champion` y reproduce la métrica) |
 | `scripts/` | exportaciones, carga de lotes, demostraciones y diagramas (ver abajo) |
 | `tests/` | pytest (205 pruebas): contrato, modelo, comportamiento, respaldo, monitoreo, reentrenamiento… |
-| `docs/` | evidencia en CSV, figuras, memo, presentación, `cambios.md`, `guion_video.md`, `historial/` |
+| `docs/` | evidencia en CSV, figuras, memo, presentación, `cambios.md`, `historial/` |
 
 Los workflows de entrega están en [`proyecto_final/.github/workflows/`](.github/workflows/).
 GitHub Actions ejecuta las copias idénticas de [`/.github/workflows/`](../.github/workflows/) de la raíz
@@ -270,7 +270,7 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/07_analisis_monito
 .venv/bin/python scripts/generar_diagramas.py                          # docs/arquitectura.png, modelo_dimensional.png, figuras de la presentación
 ```
 
-[Video final narrado (6:13)](https://github.com/junilai/pset4/releases/tag/demo-pset4-final) · [Guion y marcas de tiempo](docs/guion_video.md).
+[Video final narrado (6:13)](https://github.com/junilai/pset4/releases/tag/demo-pset4-final).
 
 ## Evidencia en `docs/`
 

@@ -167,13 +167,11 @@ mar–oct 2026: 54,880 filas = 224 cantones × 245 días.
 ### 4.3 Snapshots de la OBT
 
 ```bash
-.venv/bin/python -c "from src.datos import descargar_snapshot; descargar_snapshot()"   # entrenamiento (PSet 3)
+.venv/bin/python -c "from src.datos import descargar_snapshot; descargar_snapshot(hasta='2026-08-31')"   # entrenamiento (PSet 3)
 .venv/bin/python scripts/snapshot_produccion.py                                         # producción (mar–oct 2026)
 ```
 
-- `data/obt_snapshot.parquet`: corte 2026-08-31, SHA-256 `ff042a2e8d3bbef0555c5658f546f3a44b59df069d415b102ea13e91cb5a6c90`
-  (el que traza el champion).
-- `data/obt_produccion.parquet` (+ `.json` con sha256 `b2094b1f…`): fuente de los lotes. `data/` no va a Git.
+El corte de `data/obt_snapshot.parquet` excluye septiembre y octubre y deja sin etiqueta los objetivos posteriores al 31 de agosto. El notebook separa entrenamiento y prueba dentro de ese período. El archivo `data/obt_produccion.parquet` cubre marzo a octubre para la simulación. Ambos se generan localmente.
 
 ### 4.4 EDA y modelo (PSet 3)
 
@@ -187,8 +185,21 @@ Notebooks `01_eda` → `02_features` → `03_baseline_candidatos` → `04_tuning
 
 ### 4.5 Registro
 
-El notebook 05 registra `ecu911-t3-modelo` y `ecu911-t7-modelo` (HistGradientBoosting, v1) con alias `champion`.
-Experimento `ecu911-demanda-alta`. Verificación: `notebooks/pset3/06_reproduccion.ipynb` (diferencia de PR-AUC 0.0).
+El notebook 05 registra los modelos HistGradientBoosting `ecu911-t3-modelo` y `ecu911-t7-modelo` en el experimento `ecu911-demanda-alta`. MLflow asigna la versión según el historial del registro. La API consulta el alias `champion` de cada modelo.
+
+| Simulación | Horizonte | Versión usada | `run_id` de MLflow |
+|---|---|---|---|
+| Entrega (L12–L23) | t+3 | v3 | `45820962df5c49ff97323c6ca1159656` |
+| Entrega (L12–L23) | t+7 | v2 | `b6ca6f95c96248d69037ac2f7c2d9658` |
+| Histórica (L01–L36) | t+3 | v1 | `8ef2ae5e31c94cdd856e635b91acf08f` |
+| Histórica (L01–L36) | t+7 | v1 | `08a437000d7a4e0ba1d84d8f16d784ab` |
+
+Ambos horizontes usan el mismo snapshot dentro de cada simulación. Para comprobarlo, busca el `run_id` en el CSV correspondiente y compara `params.dataset_sha256` con el resultado de `shasum -a 256 data/obt_snapshot.parquet`.
+
+- [Entrega](docs/corridas.csv) · `725004378f1652cf17cab1051de40353bd4f89db92d9607d0fdb985d0163364e`
+- [Histórica](docs/evidencia/historica_36_lotes/corridas.csv) · `ff042a2e8d3bbef0555c5658f546f3a44b59df069d415b102ea13e91cb5a6c90`
+
+El [notebook de reproducción](notebooks/pset3/06_reproduccion.ipynb) carga el modelo que tenga el alias `champion` al ejecutarlo.
 
 ### 4.6 Artefactos versionados que usa producción
 
@@ -264,11 +275,11 @@ También se puede lanzar a mano: Kestra → `ecu911.reentrenamiento` → Execute
 ```bash
 .venv/bin/python scripts/exportar_evidencia.py                       # CSV de docs/ (Snowflake + MLflow; necesita data/obt_snapshot.parquet)
 jupyter nbconvert --to notebook --execute --inplace notebooks/07_analisis_monitoreo.ipynb
-.venv/bin/python scripts/demo_operacion.py rollback --h 3 --version 6  # mueve champion a v6 y lo regresa; JSON en docs/evidencia/
 .venv/bin/python scripts/demo_operacion.py respaldo                    # interruptor de respaldo on -> off
-.venv/bin/python scripts/estado_demo.py                                # estado de demo: champion v1, respaldo apagado
 .venv/bin/python scripts/generar_diagramas.py                          # docs/arquitectura.png, modelo_dimensional.png, figuras de la presentación
 ```
+
+Para probar el rollback, elige en MLflow una versión registrada de t+3 distinta de la activa. Ejecuta `.venv/bin/python scripts/demo_operacion.py rollback --h 3 --version <versión>` con ese número. El script restaura la versión previa. En la demostración histórica se pasó de v1 a v6 y se volvió a v1. Usa `scripts/estado_demo.py` solo para restablecer esa demostración histórica, ya que por defecto asigna v1 a ambos horizontes.
 
 [Video final narrado (6:13)](https://github.com/junilai/pset4/releases/tag/demo-pset4-final).
 
